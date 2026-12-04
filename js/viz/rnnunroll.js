@@ -90,7 +90,7 @@
       ['wh', 'we', 'u'].forEach((k) => defs.append(s('marker', { id: 'ru-head-' + k, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' }, s('path', { d: 'M0,0 L10,5 L0,10 z', class: 'ru-head-' + k }))));
       svg.append(defs);
       // h(0)
-      svg.append(sup('h', 0, X0, 280, 'ru-name mid'), s('text', { x: X0, y: 296, class: 'ru-name small mid', text: '全 0' }), cells(p.h0, X0, 240, 14, 'is-h'));
+      svg.append(sup('h', 0, X0, 280, 'ru-name mid'), s('text', { x: X0, y: 296, class: 'ru-name small mid', text: '全零' }), cells(p.h0, X0, 240, 14, 'is-h'));
       r.steps.forEach((st, t) => {
         const x = X[t], on = t < shown, cur = t === shown - 1;
         const g = s('g', { class: 'ru-step' + (on ? '' : ' is-off') + (cur ? ' is-cur' : '') });
@@ -119,7 +119,7 @@
           // y = 18 / 35, not 14 / 28: on Windows the line J⁽ᵗ⁾ reached ~15 above its baseline and was cut off by the
           // top edge of the svg. Measured over several CJK fonts: top margin >= 2.2, the two lines never overlap, and
           // the target line ends above y = 40, the highest a bar can reach.
-          chart.append(s('text', { x, y: 35, class: 'ru-target', text: '真实下一个词：' + VOCAB[st.target] }));
+          chart.append(s('text', { x, y: 35, class: 'ru-target', text: '实际下一词：' + VOCAB[st.target] }));
           const lt = s('text', { x, y: 18, class: 'ru-loss' });
           lt.append(document.createTextNode('P = ' + fmt(st.yhat[st.target], 2) + '，J'), s('tspan', { 'baseline-shift': 'super', 'font-size': '9' }, '(' + (t + 1) + ')'), document.createTextNode(' = ' + fmt(st.loss, 2)));
           chart.append(lt);
@@ -127,24 +127,24 @@
         g.append(chart);
         svg.append(g);
       });
-      svg.append(sup('ŷ', 't', 12, 104, 'ru-name'), s('text', { x: 12, y: 120, class: 'ru-name small', text: '8 个词的概率' }));
+      svg.append(sup('ŷ', 't', 12, 104, 'ru-name'), s('text', { x: 12, y: 120, class: 'ru-name small', text: '8 词预测概率' }));
 
       const st = r.steps[shown - 1];
       clear(cap);
-      cap.append(h('div.ru-cap-title', '第 ' + shown + ' 步：输入 “' + VOCAB[st.input] + '”'),
-        h('div.ru-cap-text', { html: texHTML('h^{(' + shown + ')} = \\sigma\\big(W_h\\,h^{(' + (shown - 1) + ')} + W_e\\,e^{(' + shown + ')} + b_1\\big)') + '：把上一步的隐状态和这个词的嵌入合起来。' + texHTML('\\hat y^{(' + shown + ')} = \\mathrm{softmax}(U\\,h^{(' + shown + ')} + b_2)') + ' 是对下一个词的预测（上面的 8 根柱子，顺序是 ' + VOCAB.join('、') + '）。' }),
+      cap.append(h('div.ru-cap-title', '第 ' + shown + ' 步：读入 “' + VOCAB[st.input] + '”'),
+        h('div.ru-cap-text', { html: texHTML('h^{(' + shown + ')} = \\sigma\\big(W_h\\,h^{(' + (shown - 1) + ')} + W_e\\,e^{(' + shown + ')} + b_1\\big)') + '：汇总上一步隐状态与当前词嵌入。' + texHTML('\\hat y^{(' + shown + ')} = \\mathrm{softmax}(U\\,h^{(' + shown + ')} + b_2)') + ' 给出下一词的预测概率（对应上方 8 根柱子，依次为 ' + VOCAB.join('、') + '）。' }),
         mode === 'train'
-          ? h('div.ru-cap-text', '真实的下一个词是 “' + VOCAB[st.target] + '”，模型给了它 ' + fmt(st.yhat[st.target], 3) + '，这一步的损失 J⁽' + shown + '⁾ = −log ' + fmt(st.yhat[st.target], 3) + ' = ' + fmt(st.loss, 3) + '。下一步输入的是真实的词 “' + VOCAB[st.target] + '”，不管模型猜了什么（teacher forcing）。')
-          : h('div.ru-cap-text', { html: '每一步用的都是同一组 ' + texHTML('W_h') + '、' + texHTML('W_e') + '、' + texHTML('U') + '（图里同色的箭头）。句子再长，也只是把这一步多重复几次，参数一个也不会多。' }));
+          ? h('div.ru-cap-text', '实际的下一个词是 “' + VOCAB[st.target] + '”，模型分配的概率为 ' + fmt(st.yhat[st.target], 3) + '，该步的损失 J⁽' + shown + '⁾ = −log ' + fmt(st.yhat[st.target], 3) + ' = ' + fmt(st.loss, 3) + '。下一步直接送入真实词 “' + VOCAB[st.target] + '”，无论模型刚才猜对与否（teacher forcing）。')
+          : h('div.ru-cap-text', { html: '各时刻共用同一套 ' + texHTML('W_h') + '、' + texHTML('W_e') + '、' + texHTML('U') + '（图中同色箭头）。无论句子多长，只是把这套计算多重复几步，参数总量不会增加。' }));
       if (mode === 'train') {
         clear(stat);
-        stat.append(h('span', '已训练 ' + trained + ' 轮。'), h('span', { html: '平均损失 ' + texHTML('J = \\tfrac14\\sum_t J^{(t)} = ' + fmt(r.J, 3)) + '，困惑度（本章最后一节讲）' + texHTML('e^{J} = ' + fmt(r.perplexity, 2)) + '。' }),
-          h('span.viz-note', trained ? '每一轮：前向算出 4 个损失，沿时间反向传播（下一节讲）求梯度，再用梯度下降更新所有参数。只在这一句话上训练，所以模型很快就把它背下来了。' : '参数是随机的，模型还什么都没学：真实的下一个词拿到的概率都不高。点“训练 20 轮”看看会怎样。'));
+        stat.append(h('span', '累计训练 ' + trained + ' 轮。'), h('span', { html: '平均损失 ' + texHTML('J = \\tfrac14\\sum_t J^{(t)} = ' + fmt(r.J, 3)) + '，困惑度（见本章最后一节）' + texHTML('e^{J} = ' + fmt(r.perplexity, 2)) + '。' }),
+          h('span.viz-note', trained ? '每轮先向前算出 4 步损失，再沿时间反向传播（下一节展开）求梯度，并用梯度下降更新全部参数。由于只在这句话上训练，模型很快就会背熟它。' : '当前参数为随机初值，模型尚未学习，因此各步实际下一词分到的概率都偏低。点击“训练 20 轮”观察变化。'));
       }
       prev.disabled = shown === 1; next.disabled = shown === 4;
     }
     render();
   }
 
-  C.viz.register('rnn-unroll', { title: 'RNN 一步步展开', mount });
+  C.viz.register('rnn-unroll', { title: 'RNN 逐时刻展开', mount });
 })(window);

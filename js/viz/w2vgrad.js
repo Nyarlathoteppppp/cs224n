@@ -37,7 +37,7 @@
     const sa = slider('学习率 α', { min: 0.1, max: 2, step: 0.1, value: alpha, format: (v) => v.toFixed(1), onInput: (v) => { alpha = v; render(); } });
     el.append(
       h('div.viz-row', sa, button('走一步', () => step(1), 'primary'), button('走五步', () => step(5)), button('重来', () => { vc = [1, 0.5]; trail = [vc.slice()]; stopped = false; render(); }),
-        h('span.viz-note', '点一个词的圆点（它代表这个词的上下文向量 u），把它设为真实的上下文词')),
+        h('span.viz-note', '点击任意词旁的圆点（表示该词的上下文向量 u），即可将它选为真实的上下文词')),
       h('div.wg-layout', svg, h('div', probs, read)));
 
     function step(n) {
@@ -77,9 +77,9 @@
       r.yhat.forEach((p, i) => probs.append(h('div.wg-prow' + (i === o ? '.true' : ''),
         h('span.wg-pw', WORDS[i], i === o ? h('small', '（真实）') : null), h('span.wg-ptrack', h('span.wg-pbar', { style: { width: (p * 100).toFixed(1) + '%' } })), h('span.wg-pv', f(p, 3)))));
       read.innerHTML = 'v<sub>c</sub> = [' + f(vc[0], 3) + ', ' + f(vc[1], 3) + ']　P(' + WORDS[o] + '|c) = ' + f(r.yhat[o], 3) + '，损失 −log ' + f(r.yhat[o], 3) + ' = <b>' + f(r.loss, 3) + '</b><br>' +
-        '观察到的 − 期望的 = [' + f(U[o][0] - ex[0], 3) + ', ' + f(U[o][1] - ex[1], 3) + ']，乘以 α 就是绿色箭头（下一步）。<br>' +
-        (stopped ? '<span class="sd-stop">再走一步 v<sub>c</sub> 就要走出画面了，停在这里。点“重来”或调小学习率。</span><br>' : '') +
-        '<span class="viz-note">红色虚线：从“期望的”指向真实的上下文词（观察到的）。更新方向和它一样。圆点是向量箭头的终点，箭头都从原点出发，图上省略了。</span>';
+        '观察到的 − 期望的 = [' + f(U[o][0] - ex[0], 3) + ', ' + f(U[o][1] - ex[1], 3) + ']，再乘上 α 即为绿色箭头（下一步位移）。<br>' +
+        (stopped ? '<span class="sd-stop">再更新一步 v<sub>c</sub> 就会超出画布范围，已暂停。请点“重来”或把学习率调小。</span><br>' : '') +
+        '<span class="viz-note">红色虚线从“期望的”连向真实上下文词（观察到的），中心词向量的更新方向与之相同。图中每个圆点都是自原点出发的向量终点，为免杂乱省去了从原点画出的箭头。</span>';
     }
     render();
   }

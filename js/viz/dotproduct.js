@@ -28,7 +28,7 @@
     const arrows = {}, handles = {}, labels = {};
     ['a', 'b'].forEach((k) => {
       arrows[k] = s('line', { x1: O, y1: O, class: 'dp-vec ' + k, 'marker-end': 'url(#dp-head-' + k + ')' });
-      handles[k] = s('circle', { r: 11, class: 'dp-handle ' + k, tabindex: 0, 'aria-label': '拖动向量 ' + k });
+      handles[k] = s('circle', { r: 11, class: 'dp-handle ' + k, tabindex: 0, 'aria-label': '拖拽向量 ' + k });
       labels[k] = s('text', { class: 'dp-label ' + k });
     });
     const head = (k) => s('marker', { id: 'dp-head-' + k, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto' },
@@ -101,7 +101,7 @@
       // name the shadow: halfway along it, on the side of b's line away from a
       const nrm = [-ub[1], ub[0]], away = (a[0] * nrm[0] + a[1] * nrm[1]) > 0 ? -0.4 : 0.4;
       shadowLabel.setAttribute('x', X(foot[0] / 2 + nrm[0] * away)); shadowLabel.setAttribute('y', Y(foot[1] / 2 + nrm[1] * away));
-      shadowLabel.textContent = Math.abs(t) > 0.5 ? '影子' : '';
+      shadowLabel.textContent = Math.abs(t) > 0.5 ? '投影' : '';
       shadowLabel.classList.toggle('neg', dot < 0);
       /* angle arc from a to b, radius 0.9 units, the short way round */
       const angA = Math.atan2(a[1], a[0]), angB = Math.atan2(b[1], b[0]);
@@ -113,20 +113,20 @@
       arcLabel.textContent = 'θ = ' + (theta * 180 / Math.PI).toFixed(0) + '°';
 
       out.vecs.innerHTML = '<span class="dp-v"><b class="dp-a">a = [' + f1(a[0]) + ', ' + f1(a[1]) + ']</b>　<b class="dp-b">b = [' + f1(b[0]) + ', ' + f1(b[1]) + ']</b></span>';
-      out.alg.innerHTML = '<span class="dp-k">对应相乘再相加</span><span class="dp-v">' + f1(a[0]) + '×' + f1(b[0]) + ' + ' + f1(a[1]) + '×' + f1(b[1]) + ' = <b>' + f2(dot) + '</b></span>';
+      out.alg.innerHTML = '<span class="dp-k">按分量相乘求和</span><span class="dp-v">' + f1(a[0]) + '×' + f1(b[0]) + ' + ' + f1(a[1]) + '×' + f1(b[1]) + ' = <b>' + f2(dot) + '</b></span>';
       out.geo.innerHTML = '<span class="dp-k">长度 × 长度 × cos θ</span><span class="dp-v">' + f2(na) + ' × ' + f2(nb) + ' × cos ' + (theta * 180 / Math.PI).toFixed(1) + '° = <b>' + f2(na * nb * cos) + '</b></span>';
-      out.proj.innerHTML = '<span class="dp-k">a 在 b 方向上的影子</span><span class="dp-v">' + f2(t) + '，再乘 b 的长度 ' + f2(nb) + (Math.abs(Math.abs(t) - nb) < 0.005 ? '（两个数碰巧相等）' : '') + ' = <b>' + f2(t * nb) + '</b></span>';
-      out.cos.innerHTML = '<span class="dp-k">余弦相似度</span><span class="dp-v"><b>' + f2(cos) + '</b>（只看方向）</span>';
+      out.proj.innerHTML = '<span class="dp-k">a 在 b 方向上的投影</span><span class="dp-v">' + f2(t) + '，乘以 b 的长度 ' + f2(nb) + (Math.abs(Math.abs(t) - nb) < 0.005 ? '（这里两数恰好相等）' : '') + ' = <b>' + f2(t * nb) + '</b></span>';
+      out.cos.innerHTML = '<span class="dp-k">余弦相似度</span><span class="dp-v"><b>' + f2(cos) + '</b>（仅看方向）</span>';
       // coordinates are multiples of 0.1, so a dot product of exactly 0 is reachable
       const zero = Math.abs(dot) < 1e-9, near = !zero && Math.abs(cos) < 0.05;
-      out.verdict.textContent = zero ? '垂直：点积为 0，两个方向“毫无关系”。'
-        : near ? '接近垂直：余弦相似度接近 0；点积的大小还受向量长度影响。'
-        : cos < -0.9995 ? '方向正好相反（180°）：在两向量长度固定时，点积最小。'
-        : dot > 0 ? '夹角小于 90°：点积为正。两向量长度固定时，方向越一致，点积越大。' : '夹角大于 90°：点积为负；两向量长度固定时，越接近反方向（180°），点积越小。';
+      out.verdict.textContent = zero ? '两向量垂直：点积等于 0，方向彼此无关。'
+        : near ? '快要垂直：余弦值靠近 0；但点积的数值还会随向量长短变化。'
+        : cos < -0.9995 ? '指向完全相反（180°）：两向量长度不变时，点积降到最低。'
+        : dot > 0 ? '夹角不到 90°：点积大于 0。长度不变时，两向量指得越齐，点积越高。' : '夹角超过 90°：点积小于 0；长度不变时，越偏向反方向（180°），点积越低。';
       out.verdict.className = 'dp-verdict ' + (zero || near ? 'zero' : dot > 0 ? 'pos' : 'neg');
     }
     render();
   }
 
-  C.viz.register('dot-product', { title: '点积为什么能衡量相似', mount });
+  C.viz.register('dot-product', { title: '点积如何度量相似程度', mount });
 })(window);

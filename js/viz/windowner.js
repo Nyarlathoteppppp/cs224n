@@ -22,7 +22,7 @@
     [0, 0, 0, 0, -7, 0, 0, 0, 0, 0],   // h3: centre does NOT look like a place
   ];
   const PARAMS = { W, b: [-7, -3, 3], u: [6, 1, -6] };
-  const UNITS = ['中心词像地点，且左边是功能词', '左边是功能词', '中心词不像地点'];
+  const UNITS = ['中心词像地名，且左边是虚词', '左边是虚词', '中心词不像地名'];
   const f2 = (v) => (Math.round(v * 100) / 100 || 0).toFixed(2).replace('-', '−');
   const f3 = (v) => (Math.round(v * 1000) / 1000 || 0).toFixed(3).replace('-', '−');
 
@@ -30,15 +30,15 @@
     let center = 3, si = 0, SENT = SENTS[0], words = [];
     const sentRow = h('div.sg-sentence');
     const pick = C.dom.segmented([{ value: 0, label: '句子 1：the museums in Paris …' }, { value: 1, label: '句子 2：Last night , Paris Hilton …' }], si,
-      (v) => { si = v; SENT = SENTS[v]; center = 3; build(); render(); }, '句子');
+      (v) => { si = v; SENT = SENTS[v]; center = 3; build(); render(); }, '例句');
     function build() {
       words = SENT.map((w, i) => h('button.sg-word', { type: 'button', onclick: () => { center = i; render(); } }, h('span.sg-text', w)));
       sentRow.innerHTML = ''; sentRow.append(...words);
     }
     build();
     const xRow = h('div.wn-x'), layers = h('div.wn-layers'), out = h('div.wn-out');
-    el.append(h('div.viz-row', pick), sentRow, h('div.wn-head', '① 输入 x：窗口里 5 个词向量拼起来（每个词 2 维：像地点、像功能词）'), xRow,
-      h('div.wn-head', '② 隐藏层 h = σ(Wx + b)：3 个神经元'), layers, h('div.wn-head', '③ 得分 s = uᵀh，概率 σ(s)'), out);
+    el.append(h('div.viz-row', pick), sentRow, h('div.wn-head', '① 输入 x：将窗口内 5 个词向量首尾拼接（每词 2 维：像地名、像虚词）'), xRow,
+      h('div.wn-head', '② 隐藏层计算 h = σ(Wx + b)：3 个单元'), layers, h('div.wn-head', '③ 打分 s = uᵀh，转为概率 σ(s)'), out);
 
     function render() {
       const win = [-2, -1, 0, 1, 2].map((j) => SENT[center + j] || '<pad>');
@@ -55,10 +55,10 @@
       // h with three decimals, so the sum can be checked by hand; a negative term is written “− 6.00×0.378”
       const terms = PARAMS.u.map((u, i) => (i === 0 ? (u < 0 ? '−' : '') : u < 0 ? ' − ' : ' + ') + f2(Math.abs(u)) + '×' + f3(r.h[i])).join('');
       out.append(h('span', 's = ' + terms + ' = ' + f2(r.s)),
-        h('span.wn-p', 'P(“' + SENT[center] + '” 是地名) = ' + (r.prob * 100).toFixed(1) + '%'));
+        h('span.wn-p', 'P(“' + SENT[center] + '” 为地名) = ' + (r.prob * 100).toFixed(1) + '%'));
     }
     render();
   }
 
-  C.viz.register('window-ner', { title: '窗口分类器', mount });
+  C.viz.register('window-ner', { title: '窗口地名分类', mount });
 })(window);

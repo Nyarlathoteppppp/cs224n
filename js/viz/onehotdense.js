@@ -8,8 +8,8 @@
 
   const onehot = (i, n) => Array.from({ length: n }, (_, k) => (k === i ? 1 : 0));
   const PAIRS = [
-    { title: '独热向量：motel 和 hotel（15 维）', a: ['motel', onehot(10, 15)], b: ['hotel', onehot(7, 15)], digits: 0 },
-    { title: '稠密向量：banking 和 monetary（8 维）', a: ['banking', [0.286, 0.792, -0.177, -0.107, 0.109, -0.542, 0.349, 0.271]],
+    { title: '独热向量：motel 与 hotel（15 维）', a: ['motel', onehot(10, 15)], b: ['hotel', onehot(7, 15)], digits: 0 },
+    { title: '稠密向量：banking 与 monetary（8 维）', a: ['banking', [0.286, 0.792, -0.177, -0.107, 0.109, -0.542, 0.349, 0.271]],
       b: ['monetary', [0.413, 0.582, -0.007, 0.247, 0.216, -0.718, 0.147, 0.051]], digits: 3 },
   ];
   const f = (v, d) => (Math.round(v * 1000) / 1000 || 0).toFixed(d).replace('-', '−');
@@ -25,12 +25,12 @@
     return h('div.od-panel',
       h('div.od-title', p.title),
       row(p.a[0], a), row(p.b[0], b),
-      h('div.od-row', h('span.od-name', '逐维相乘'), bars),
+      h('div.od-row', h('span.od-name', '按维相乘'), bars),
       p.digits ? row('乘积', prod.map((x) => Math.round(x * 1000) / 1000), 'prod') : null,
-      p.digits ? h('div.od-legend', h('span.od-key'), '乘积为正　', h('span.od-key.neg'), '乘积为负（条的高度是乘积的大小）') : null,
-      h('div.od-sum', '加起来：点积 = ', h('b', f(dot, 3)), '，余弦相似度 = ', h('b', f(cos, 3)),
-        dot === 0 ? '：每一维至少有一个是 0，乘积全是 0。' : '：大多数维度的乘积是正的，两个词方向接近。'));
+      p.digits ? h('div.od-legend', h('span.od-key'), '正乘积　', h('span.od-key.neg'), '负乘积（条高对应乘积大小）') : null,
+      h('div.od-sum', '求和得：点积 = ', h('b', f(dot, 3)), '，余弦相似度 = ', h('b', f(cos, 3)),
+        dot === 0 ? '：各维至少有一边为 0，相乘后全为 0。' : '：多数维度相乘为正，两词向量方向相近。'));
   }
 
-  C.viz.register('onehot-dense', { title: '独热向量与稠密向量', mount(el) { el.append(...PAIRS.map(panel)); } });
+  C.viz.register('onehot-dense', { title: '独热与稠密向量对比', mount(el) { el.append(...PAIRS.map(panel)); } });
 })(window);

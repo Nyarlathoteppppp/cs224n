@@ -27,7 +27,7 @@
       button('◀ 上一行', () => { row = (row + 2) % 3; render(); }),
       button('下一行 ▶', () => { row = (row + 1) % 3; render(); }, 'primary'));
     const views = segmented([{ value: 'rows', label: '按行看：每一行和 x 做点积' }, { value: 'cols', label: '按列看：x 的每个数乘对应的一列，再相加' }], view,
-      (v) => { view = v; render(); }, '两种看法');
+      (v) => { view = v; render(); }, '两种视角');
     const sliders = [0, 1].map((j) => slider('x' + (j + 1), { min: -3, max: 3, step: 0.5, value: x[j], format: n, onInput: (v) => { x[j] = v; render(); } }));
 
     el.append(h('div.viz-row', views), h('div.viz-row', sliders), grid, rowNav, work);
@@ -44,17 +44,17 @@
         cellsX.forEach((c) => c.classList.add('hl'));
         cellsY.forEach((c, i) => c.classList.add(i === row ? 'hl' : 'dim'));
         const terms = W[row].map((w, j) => n(w) + '×' + p(x[j])).join(' + ');
-        work.innerHTML = '第 ' + (row + 1) + ' 行 <b>[' + W[row].map(n).join(', ') + ']</b> 和 x 做点积：' + terms + ' = <b>' + n(y[row]) + '</b>，这就是结果的第 ' + (row + 1) + ' 个数。';
+        work.innerHTML = '第 ' + (row + 1) + ' 行 <b>[' + W[row].map(n).join(', ') + ']</b> 与 x 求点积：' + terms + ' = <b>' + n(y[row]) + '</b>，即输出向量的第 ' + (row + 1) + ' 个分量。';
       } else {
         cellsW.forEach((r) => r.forEach((c, j) => c.classList.add(j === 0 ? 'hl' : 'hl2')));
         cellsX.forEach((c, j) => c.classList.add(j === 0 ? 'hl' : 'hl2'));
         const col = (j) => '[' + W.map((r) => n(r[j])).join(', ') + ']';
         work.innerHTML = '<span class="mv-c1">' + p(x[0]) + ' × 第 1 列 ' + col(0) + '</span> + <span class="mv-c2">' + p(x[1]) + ' × 第 2 列 ' + col(1) + '</span> = <b>[' + y.map(n).join(', ') + ']</b>。' +
-          '结果和逐行点积完全一样：x 的每个数决定对应那一列“用多少”。';
+          '算出的结果与逐行点积完全一致：x 中的每个数决定了对应列向量取多少倍。';
       }
     }
     render();
   }
 
-  C.viz.register('matvec', { title: '矩阵乘向量', mount });
+  C.viz.register('matvec', { title: '矩阵与向量相乘', mount });
 })(window);

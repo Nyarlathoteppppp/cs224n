@@ -72,11 +72,11 @@
     function renderProd() {
       let prod = 1, sum = 0;
       for (let i = 0; i < T; i++) { prod *= p; sum += Math.log(p); }   // literally what a computer would do
-      prodOut.innerHTML = '<span class="el-k">连乘 p × p × … × p</span><span class="el-v' + (prod === 0 ? ' under' : '') + '">' + (prod === 0 ? '0（下溢）' : sci(prod) + (prod < 2.2e-308 ? '<small>（有效数字开始丢失）</small>' : '')) + '</span>';
-      sumOut.innerHTML = '<span class="el-k">取 log 后连加 log p + … + log p</span><span class="el-v">' + f3(sum) + '</span>';
+      prodOut.innerHTML = '<span class="el-k">概率连乘 p × p × … × p</span><span class="el-v' + (prod === 0 ? ' under' : '') + '">' + (prod === 0 ? '0（已下溢）' : sci(prod) + (prod < 2.2e-308 ? '<small>（有效位数开始减少）</small>' : '')) + '</span>';
+      sumOut.innerHTML = '<span class="el-k">先取 log 再相加 log p + … + log p</span><span class="el-v">' + f3(sum) + '</span>';
       verdict.textContent = prod === 0
-        ? '连乘的结果小于计算机能表示的最小正数，被存成了 0：所有句子的概率都一样是 0，没法比较了。取 log 的那一边还是一个普通的数。'
-        : '把 T 拖大，或者把 p 拖小，看连乘多快变得极小；p = 0.1 时，T 到 324 就会被存成 0。取 log 的那一边只是均匀地越来越负。';
+        ? '连乘值已跌破计算机能记下的最小正数，直接归零：不同句子的概率全变成 0，根本分不出大小；改用 log 相加的一侧仍是正常数值。'
+        : '试着调大 T 或调小 p，观察连乘缩得多快；当 p = 0.1、T 到 324 就会归零，而 log 求和一侧只是匀速变成更小的负数。';
     }
 
     /* 2. exp makes everything positive */
@@ -92,14 +92,14 @@
     function renderNll() { nlPlot.place(q, '−log ' + q.toFixed(2) + ' = ' + f3(-Math.log(q) + 0)); }
 
     el.append(
-      h('div.el-section', h('div.el-title', '① 连乘会下溢（小到被存成 0），取 log 不会'), h('div.viz-row', sP, sT), h('div.el-pair', prodOut, sumOut), verdict),
+      h('div.el-section', h('div.el-title', '① 连乘会下溢（小到归零），取 log 不会'), h('div.viz-row', sP, sT), h('div.el-pair', prodOut, sumOut), verdict),
       h('div.el-two',
-        h('div.el-section', h('div.el-title', '② exp：任何分数都变成正数'), h('div.viz-row', sX), expPlot,
-          h('p.viz-note', '曲线永远在横轴上方；分数越大，结果越大。')),
-        h('div.el-section', h('div.el-title', '③ 负对数：概率越小，惩罚越大'), h('div.viz-row', sQ), nlPlot,
-          h('p.viz-note', 'p = 1 时惩罚为 0；p 趋近 0 时，惩罚没有上限。'))));
+        h('div.el-section', h('div.el-title', '② exp：任意分数都转为正数'), h('div.viz-row', sX), expPlot,
+          h('p.viz-note', '整条曲线恒在横轴上方；分数越高，输出越大。')),
+        h('div.el-section', h('div.el-title', '③ 负对数：概率越低，惩罚越重'), h('div.viz-row', sQ), nlPlot,
+          h('p.viz-note', 'p = 1 时惩罚归零；p 逼近 0 时，惩罚会无限增大。'))));
     renderProd(); renderExp(); renderNll();
   }
 
-  C.viz.register('exp-log', { title: '为什么要取对数', mount });
+  C.viz.register('exp-log', { title: '为何要改用对数', mount });
 })(window);

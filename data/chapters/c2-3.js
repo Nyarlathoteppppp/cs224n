@@ -4,174 +4,263 @@
   'use strict';
   root.CS224N.content.addChapters([
     {
-      id: 'c2-3', part: 'p2', seq: 3, num: '2.3', lectures: '第 3 讲',
-      title: '矩阵微积分：梯度、Jacobian 与链式法则', en: 'Matrix calculus: gradients, Jacobians, chain rule',
-      hook: '一层网络有 $n$ 个输入、$m$ 个输出。这时候“导数”该是一个数、一个向量，还是一张表？一层套一层的时候，又该怎么乘？',
-      background: '要用梯度下降训练第 2.1 章的网络，得先求出损失对每个参数的梯度。第 3 讲接下来的一半时间都在手算这些梯度。老师的口号是：**多元微积分就是一元微积分，只不过用上了矩阵**。他也承认，大学学过的多元微积分两年后大多忘了，所以从头讲起。',
+      id: "c2-3",
+      part: "p2",
+      seq: 3,
+      num: "2.3",
+      lectures: "第 3 讲",
+      title: "矩阵微积分：梯度、Jacobian 与链式法则",
+      en: "Matrix calculus: gradients, Jacobians, chain rule",
+      hook: "第 2.1 章里，一层神经网络一口气接收 $n$ 个输入，再同时吐出 $m$ 个输出。这时候，衡量“输入动一点、输出动多少”的导数，该记成一个数、一个向量，还是一张表？当这样的层一层套一层时，各层的导数又该按什么规则拼起来？",
+      background: "第 2.1 章搭好了神经网络的逐层计算，第 2.2 章给出了衡量预测误差的交叉熵损失。要用第 0.3 章的梯度下降把网络参数一步步调好，首要问题就是算出损失对每个权重和偏置的偏导数。一旦网络有成百上千个神经元，退回单变量微积分把每个参数拆开手写，式子很快就会淹没在密密麻麻的下标里。解决之道并不神秘：多元微积分的直觉和一元微积分一脉相承，关键是把成批的偏导数装进矩阵，用矩阵运算一次性表达整层的变化规律。本章正是这套矩阵微积分工具箱——它既是第 2.4 章求解整层网络参数梯度的直接前提，也是第 2.5 章推导反向传播算法的底座。",
       goals: [
-        '区分导数、梯度（多个输入、一个输出）和 Jacobian（多个输入、多个输出）',
-        '说出对角矩阵、单位矩阵和逐元素乘的关系',
-        '用“Jacobian 相乘”写出复合函数的导数',
-        '写出 $Wx$、$Wx + b$、逐元素激活、$u^\\top h$ 这几个常用的 Jacobian',
+        "说清导数（单输入单输出）、梯度（多输入单输出）与 Jacobian 矩阵（多输入多输出）之间的统一关系与形状区别",
+        "解释对角矩阵、单位矩阵乘以向量为何等价于逐元素乘或保持不变",
+        "用“Jacobian 矩阵相乘”写出多层复合函数的导数，并说清相乘顺序为何不能颠倒",
+        "推导并熟练写出 $Wx$、$Wx + b$、逐元素激活函数以及点积 $u^\\top h$ 这四个常用部件的 Jacobian"
       ],
       prereq: [
-        { text: '偏导数、梯度、链式法则', ch: 'c0-3' },
-        { text: '矩阵乘法、转置', ch: 'c0-1' },
-        { text: '神经网络的一层', ch: 'c2-1' },
-        { text: '对角矩阵与单位矩阵', here: 'diag' },
+        { text: "偏导数、梯度与一元链式法则", ch: "c0-3" },
+        { text: "矩阵乘法、点积与转置", ch: "c0-1" },
+        { text: "神经网络的单层线性变换与激活", ch: "c2-1" },
+        { text: "对角矩阵与单位矩阵的基本形式", here: "diag" }
       ],
       topics: [
         {
-          id: 'jacobian',
-          title: '梯度与 Jacobian',
-          question: '多个输入、多个输出时，“输入动一点、输出动多少”该怎么记？',
+          id: "jacobian",
+          title: "梯度与 Jacobian",
+          question: "面对 $n$ 个输入、$m$ 个输出的神经网络层，“输入动一点、输出动多少”该怎样紧凑地记录下来？",
           intuition: [
-            '第 0.3 章讲过两种情况，这里补上第三种，三者是同一个想法（第 3 讲）：',
-            '',
-            '| 输入 | 输出 | “导数”是什么 | 形状 |',
-            '|---|---|---|---|',
-            '| 1 个 | 1 个 | 导数，就是斜率 | 一个数 |',
-            '| $n$ 个 | 1 个 | **梯度**：对每个输入的偏导数排成一排 | $1\\times n$ |',
-            '| $n$ 个 | $m$ 个 | **Jacobian 矩阵**：每个输出对每个输入的偏导数排成一张表 | $m\\times n$ |',
-            '',
-            'Jacobian 的第 $i$ 行第 $j$ 列是 $\\dfrac{\\partial f_i}{\\partial x_j}$：**第 $j$ 个输入动一点，第 $i$ 个输出动多少**。每一行对应一个输出，每一列对应一个输入。梯度就是只有一个输出时的 Jacobian，只有一行。',
-            '',
-            '注意：第 0.1 章说过，本站的向量默认是**一列**（横着写只是省地方），第 0.3 章的梯度也当作一个 $n$ 维向量。**按 Jacobian 的写法，梯度却是一行**（$1\\times n$）。两者内容完全一样，只差一个转置。推导时用 Jacobian 的写法（一行），最后再按第 2.4 章的“形状约定”转回一列。除了明说是一行的地方，本章横写的 $[\\cdots]$ 仍然表示一列。',
-            '',
-            '为什么要把这么多偏导数排成矩阵？老师的说法是：一个一个变量去算可以帮助理解，但真正训练时必须**向量化**，也就是写成矩阵运算。计算机做矩阵运算非常快，网络才能跑得飞快。',
+            "回顾第 0.3 章，我们已经处理过两种情形：输入输出各 $1$ 个时，变化率就是高中熟悉的导数（一个数，代表切线斜率）；输入有 $n$ 个、输出只有 $1$ 个时，把输出对每个输入的**偏导数**（固定其余输入不变，只让某一个输入微调时的变化率）排在一起，就得到**梯度**。",
+            "",
+            "可是到了第 2.1 章的神经网络，一层往往有 $n$ 个输入 $x_1, \\dots, x_n$ 和 $m$ 个输出 $f_1, \\dots, f_m$。如果硬套旧办法，只给每个输出单独写一个梯度，就会冒出 $m$ 个散落各处的向量，一共 $m\\times n$ 个偏导数，既难排齐又难代入下一层计算。最自然的整理方式，就是把这 $m$ 个输出的梯度一行行摞起来，排成一张 $m$ 行 $n$ 列的表格——这就是 **Jacobian 矩阵**（雅可比矩阵）。三种情况本质上是同一件事：",
+            "",
+            "| 输入个数 | 输出个数 | “导数”的对象 | 形状 |",
+            "|---|---|---|---|",
+            "| $1$ 个 | $1$ 个 | 导数（斜率） | $1\\times 1$（一个数） |",
+            "| $n$ 个 | $1$ 个 | **梯度**：输出对各输入的偏导数排成一行 | $1\\times n$ |",
+            "| $n$ 个 | $m$ 个 | **Jacobian 矩阵**：每个输出对每个输入的偏导数排成一张表 | $m\\times n$ |",
+            "",
+            "表里第 $i$ 行第 $j$ 列的数是 $\\dfrac{\\partial f_i}{\\partial x_j}$，含义非常直接：**当只有第 $j$ 个输入 $x_j$ 动一点时，第 $i$ 个输出 $f_i$ 会跟着动多少**。换句话说，每一行盯着同一个输出，每一列盯着同一个输入；而梯度不过是 $m=1$（只有一个输出）时的 Jacobian，自然只有一行。",
+            "",
+            "这里有一个容易混淆的排版细节需要提前说清：第 0.1 章约定本书的向量默认是**列向量**（正文里横着写 $[\\cdots]$ 只是为了节省行高），第 0.3 章也把梯度看成与输入同形的 $n$ 维列向量；但严格按照 Jacobian 的“行是输出、列是输入”规则写出来，单输出的梯度会是 $1\\times n$ 的**行向量**。两者装的数字分毫不差，只差一次**转置**（把行和列互换）。本章推导链式法则时先统一采用 Jacobian 的行写法，这样矩阵乘法左右衔接最顺畅；等算出最终梯度后，第 2.4 章会引入“形状约定”，把它转回与参数同形的列向量。除非明确注明是一行，本章横写的 $[\\cdots]$ 仍代表列向量。",
+            "",
+            "把偏导数收拢成矩阵不仅为了纸面整洁，更直接关系到计算速度。按变量逐个求导虽然有助于起步理解，但实际训练神经网络时必须做**向量化**——把大批零散的标量算式改写成统一的矩阵乘法。现代处理器（尤其是 GPU）专为大规模矩阵乘法做过硬件加速，只有写成矩阵形式，网络训练才能跑得起来。"
           ].join('\n'),
-          formulas: [{
-            title: 'Jacobian 矩阵',
-            latex: String.raw`\frac{\partial f}{\partial x} \;=\; \begin{bmatrix} \htmlClass{fx-r1}{\dfrac{\partial f_1}{\partial x_1}} & \cdots & \htmlClass{fx-r1}{\dfrac{\partial f_1}{\partial x_n}} \\ \vdots & \ddots & \vdots \\ \dfrac{\partial f_m}{\partial x_1} & \cdots & \dfrac{\partial f_m}{\partial x_n} \end{bmatrix} \qquad \Big(\frac{\partial f}{\partial x}\Big)_{ij} \;=\; \htmlClass{fx-ij}{\frac{\partial f_i}{\partial x_j}}`,
-            parts: [
-              { key: 'r1', label: '第一行：第 1 个输出对每个输入的偏导数', color: 'blue', text: '只看第 1 个输出 $f_1$，它对 $n$ 个输入的偏导数就是 $f_1$ 的梯度。$m$ 个输出，就有 $m$ 行。' },
-              { key: 'ij', label: '第 $i$ 行第 $j$ 列', color: 'orange', text: '第 $j$ 个输入动一点，第 $i$ 个输出动多少。形状是 $m\\times n$：输出个数 × 输入个数。' },
-            ],
-          }],
+          formulas: [
+            {
+              title: "Jacobian 矩阵",
+              latex: "\\frac{\\partial f}{\\partial x} \\;=\\; \\begin{bmatrix} \\htmlClass{fx-r1}{\\dfrac{\\partial f_1}{\\partial x_1}} & \\cdots & \\htmlClass{fx-r1}{\\dfrac{\\partial f_1}{\\partial x_n}} \\\\ \\vdots & \\ddots & \\vdots \\\\ \\dfrac{\\partial f_m}{\\partial x_1} & \\cdots & \\dfrac{\\partial f_m}{\\partial x_n} \\end{bmatrix} \\qquad \\Big(\\frac{\\partial f}{\\partial x}\\Big)_{ij} \\;=\\; \\htmlClass{fx-ij}{\\frac{\\partial f_i}{\\partial x_j}}",
+              parts: [
+                {
+                  key: "r1",
+                  label: "第 1 行：第 1 个输出 $f_1$ 对全部输入的偏导数",
+                  color: "blue",
+                  text: "先只看第 1 个输出 $f_1$，它对 $x_1, \\dots, x_n$ 的偏导数横向排开，正好就是 $f_1$ 的行梯度。总共有 $m$ 个输出，便依次排成 $m$ 行。"
+                },
+                {
+                  key: "ij",
+                  label: "第 $i$ 行第 $j$ 列的元素 $\\frac{\\partial f_i}{\\partial x_j}$",
+                  color: "orange",
+                  text: "衡量第 $j$ 个输入微调一点时，第 $i$ 个输出的瞬时变化率。整张表的形状恒为 $m\\times n$，即“输出个数 × 输入个数”。"
+                }
+              ]
+            }
+          ],
           example: [
-            '$f(x_1, x_2) = [\\,x_1x_2,\\ \\ x_1 + 3x_2\\,]$，两个输入、两个输出，Jacobian 是 $2\\times 2$：',
-            '',
-            '$$\\frac{\\partial f}{\\partial x} = \\begin{bmatrix} \\partial(x_1x_2)/\\partial x_1 & \\partial(x_1x_2)/\\partial x_2 \\\\ \\partial(x_1+3x_2)/\\partial x_1 & \\partial(x_1+3x_2)/\\partial x_2 \\end{bmatrix} = \\begin{bmatrix} x_2 & x_1 \\\\ 1 & 3 \\end{bmatrix}$$',
-            '',
-            '在 $(2, 1)$ 处是 $\\begin{bmatrix} 1 & 2 \\\\ 1 & 3 \\end{bmatrix}$。验证第一列：只把 $x_1$ 从 $2$ 推到 $2.01$，$f$ 从 $[2, 5]$ 变成 $[2.01, 5.01]$，两个输出各动了 $0.01$，正好是第一列 $[1, 1]$ 乘 $0.01$。',
+            "这里用一组小数字亲手算一次。设函数 $f(x_1, x_2) = [\\,x_1 x_2,\\ \\ x_1 + 3x_2\\,]$，它有 $2$ 个输入、$2$ 个输出，因此 Jacobian 是 $2\\times 2$ 矩阵。逐项求偏导（求对 $x_1$ 的偏导时把 $x_2$ 当常数，反之亦然）：",
+            "",
+            "$$\\frac{\\partial f}{\\partial x} = \\begin{bmatrix} \\partial(x_1 x_2)/\\partial x_1 & \\partial(x_1 x_2)/\\partial x_2 \\\\ \\partial(x_1 + 3x_2)/\\partial x_1 & \\partial(x_1 + 3x_2)/\\partial x_2 \\end{bmatrix} = \\begin{bmatrix} x_2 & x_1 \\\\ 1 & 3 \\end{bmatrix}$$",
+            "",
+            "把具体坐标 $(x_1, x_2) = (2, 1)$ 代入，得到该点处的 Jacobian 矩阵 $\\begin{bmatrix} 1 & 2 \\\\ 1 & 3 \\end{bmatrix}$。",
+            "",
+            "怎么检验自己没算错？直接做微小扰动：在 $(2, 1)$ 处，原输出是 $f(2, 1) = [2\\times 1,\\ 2 + 3\\times 1] = [2,\\ 5]$。现在保持 $x_2 = 1$ 不动，只把 $x_1$ 从 $2$ 推到 $2.01$（增加了 $0.01$），重新计算得 $f(2.01, 1) = [2.01,\\ 5.01]$。两个输出各自增加了 $[0.01,\\ 0.01]$，正好等于矩阵第一列 $[1,\\ 1]$ 乘以 $0.01$。同理，若只把 $x_2$ 从 $1$ 推到 $1.01$，输出变为 $f(2, 1.01) = [2.02,\\ 5.03]$，增量 $[0.02,\\ 0.03]$ 恰好对应第二列 $[2,\\ 3]$ 乘以 $0.01$。"
           ].join('\n'),
-          takeaway: 'Jacobian 是 $m\\times n$ 的表：第 $i$ 行第 $j$ 列 = 第 $j$ 个输入动一点，第 $i$ 个输出动多少。梯度是只有一行的 Jacobian。',
+          takeaway: "Jacobian 是形状为 $m\\times n$（输出个数 × 输入个数）的偏导数表：第 $i$ 行第 $j$ 列记录第 $j$ 个输入微调时第 $i$ 个输出的变化率；梯度是只有一行的特例。"
         },
         {
-          id: 'diag',
-          title: '对角矩阵、单位矩阵与逐元素乘',
+          id: "diag",
+          title: "对角矩阵、单位矩阵与逐元素乘",
           remedial: true,
-          question: '除对角线以外全是 0 的矩阵，乘上去有什么特别？',
+          question: "如果一个矩阵除主对角线外全是 $0$，用它乘向量时能否省掉整套矩阵乘法？",
           intuition: [
-            '第 1.5 章见过**对角矩阵**：只有左上到右下那条对角线上有数，其余全是 $0$。把对角线上的数排成向量 $d$，矩阵记作 $\\mathrm{diag}(d)$。',
-            '',
-            '用它乘一个向量 $v$：结果的第 $i$ 个分量只跟 $v_i$ 有关，等于 $d_i v_i$，因为第 $i$ 行除了对角线那一格全是 $0$。也就是说，**$\\mathrm{diag}(d)\\,v$ 就是把 $d$ 和 $v$ 对应位置相乘**。这种“对应位置相乘、不相加”的运算叫**逐元素乘**（也叫 Hadamard 积），记作 $d \\odot v$，结果还是一个向量（第 0.1 章提到过，讲神经网络时会用到）。',
-            '',
-            '反过来，**一行在左边乘对角矩阵**也一样：对角矩阵的每一列只有对角那一格不是 $0$，所以结果的第 $j$ 个数只跟这一行的第 $j$ 个数有关，等于它乘 $d_j$，还是逐元素乘。',
-            '',
-            '对角线上全是 $1$ 的对角矩阵叫**单位矩阵**，记作 $I$。它乘任何向量都不改变那个向量：$Iv = v$，一行乘它也不变，就像数字里的 $1$。',
+            "下一节给神经网络的激活层和偏置项求 Jacobian 时，我们会频繁遇到一类极其稀疏的方阵：绝大多数格子都是 $0$，只有从左上到右下那条主对角线上有非零数。第 1.5 章已经见过这种**对角矩阵**——若主对角线上的数依次组成向量 $d = [d_1, d_2, \\dots, d_m]$，就把对应的 $m\\times m$ 对角矩阵记作 $\\mathrm{diag}(d)$。",
+            "",
+            "如果按普通矩阵乘法去算 $\\mathrm{diag}(d)\\,v$，要做 $m^2$ 次乘法，其中绝大多数都是在乘 $0$。把第 $i$ 行的点积写出来就能看出捷径：$\\mathrm{diag}(d)$ 的第 $i$ 行只在第 $i$ 列是 $d_i$，其余位置全是 $0$，因此它和列向量 $v$ 做点积时，除第 $i$ 项外全部归零，结果的第 $i$ 个分量就是 $d_i v_i$。也就是说，**$\\mathrm{diag}(d)\\,v$ 本质上就是把 $d$ 和 $v$ 对应位置相乘**。这种“同位置两两相乘、不求和、输出仍是同长度向量”的运算叫**逐元素乘**（又称 Hadamard 积，第 0.1 章曾预告会在神经网络中用到），记作 $d \\odot v$。",
+            "",
+            "在链式法则里，我们还常会遇到**行向量在左边乘对角矩阵**（例如 $1\\times m$ 的行梯度乘在 $m\\times m$ 的对角 Jacobian 左边）。结果同样简洁：按矩阵乘法规则，结果的第 $j$ 个数等于行向量与 $\\mathrm{diag}(d)$ 第 $j$ 列的点积；而第 $j$ 列只在第 $j$ 行非零（值为 $d_j$），所以这一项就是行向量第 $j$ 个数乘以 $d_j$——依然是逐元素乘，只是结果保持行向量。",
+            "",
+            "当对角线上的数全都是 $1$ 时，得到的特殊对角矩阵叫做**单位矩阵**，记作 $I$。用它去逐元素乘任何向量，每一项都乘以 $1$，相当于什么都没变：$Iv = v$，行向量在左边乘 $I$ 同样原样不变。在矩阵世界里，$I$ 扮演的就是普通算术中数字 $1$ 的角色。"
           ].join('\n'),
           example: [
-            '列向量在右边：$\\mathrm{diag}([2, 3])\\begin{bmatrix} 1 \\\\ 4 \\end{bmatrix} = \\begin{bmatrix} 2 & 0 \\\\ 0 & 3 \\end{bmatrix}\\begin{bmatrix} 1 \\\\ 4 \\end{bmatrix} = \\begin{bmatrix} 2 \\\\ 12 \\end{bmatrix}$，就是 $[2, 3] \\odot [1, 4]$。',
-            '',
-            '一行在左边：$\\begin{bmatrix} 1 & 4 \\end{bmatrix}\\begin{bmatrix} 2 & 0 \\\\ 0 & 3 \\end{bmatrix} = \\begin{bmatrix} 1\\times 2 + 4\\times 0 & 1\\times 0 + 4\\times 3 \\end{bmatrix} = \\begin{bmatrix} 2 & 12 \\end{bmatrix}$，同样是逐元素乘。',
+            "用一组小数字验证左右两种乘法。取 $d = [2, 3]$、$v = [1, 4]$：",
+            "",
+            "- **列向量在右边**：",
+            "",
+            "$$\\mathrm{diag}([2, 3])\\begin{bmatrix} 1 \\\\ 4 \\end{bmatrix} = \\begin{bmatrix} 2 & 0 \\\\ 0 & 3 \\end{bmatrix}\\begin{bmatrix} 1 \\\\ 4 \\end{bmatrix} = \\begin{bmatrix} 2\\times 1 + 0\\times 4 \\\\ 0\\times 1 + 3\\times 4 \\end{bmatrix} = \\begin{bmatrix} 2 \\\\ 12 \\end{bmatrix}$$",
+            "",
+            "不用展开矩阵，直接算 $[2, 3] \\odot [1, 4] = [2\\times 1,\\ 3\\times 4] = [2, 12]$，结果完全一样。",
+            "",
+            "- **行向量在左边**：",
+            "",
+            "$$\\begin{bmatrix} 1 & 4 \\end{bmatrix}\\begin{bmatrix} 2 & 0 \\\\ 0 & 3 \\end{bmatrix} = \\begin{bmatrix} 1\\times 2 + 4\\times 0 & 1\\times 0 + 4\\times 3 \\end{bmatrix} = \\begin{bmatrix} 2 & 12 \\end{bmatrix}$$",
+            "",
+            "同样只需对应位置相乘。因此在实际写程序时，根本不必在内存里造出巨大的 $m\\times m$ 对角矩阵，直接做向量逐元素乘即可。"
           ].join('\n'),
-          takeaway: '对角矩阵乘向量（不管向量在左边还是右边）= 和对角线逐元素乘；单位矩阵 $I$ 乘什么都不变。',
+          takeaway: "无论列向量在右还是行向量在左，乘以对角矩阵 $\\mathrm{diag}(d)$ 都等价于与 $d$ 做逐元素乘；单位矩阵 $I$ 乘任何向量或矩阵都保持原样。"
         },
         {
-          id: 'chain',
-          title: '链式法则与常用 Jacobian',
-          question: '一层层套起来的函数，导数怎么算？',
+          id: "chain",
+          title: "链式法则与常用 Jacobian",
+          question: "把线性变换和激活函数一层套一层叠成网络后，整段复合函数的导数怎么算？",
           intuition: [
-            '第 0.3 章的链式法则：一层套一层，各层导数相乘。换成多个变量，**就是各层的 Jacobian 相乘**（第 3 讲第 24 页）。比如一层网络 $h = f(z)$，$z = Wx + b$，那么',
-            '',
-            '$$\\frac{\\partial h}{\\partial x} = \\frac{\\partial h}{\\partial z}\\,\\frac{\\partial z}{\\partial x}$$',
-            '',
-            '为什么是矩阵乘法？看 $h_i$ 对 $x_j$ 的偏导数：$x_j$ 动一点，会通过 $z_1, z_2, \\dots$ 每一个中间量影响 $h_i$，每条路的影响是两段偏导数相乘。为什么要加起来？第 0.3 章说过，几个输入同时动一点时，输出的变化约等于“各自的偏导数 × 各自的变化量”再相加；这里 $z_1, z_2, \\dots$ 就是同时在动的几个量。所以 $\\frac{\\partial h_i}{\\partial x_j} = \\sum_k \\frac{\\partial h_i}{\\partial z_k}\\frac{\\partial z_k}{\\partial x_j}$。这正是矩阵乘法里第 $i$ 行第 $j$ 列的算法。（“几条路的影响加起来”，第 2.5 章还会以“分叉处梯度相加”的形式再出现。）',
-            '',
-            '相乘的顺序不能换（第 0.1 章：$AB$ 一般不等于 $BA$）：**离输出最近的那一层写在最左边**，相邻两个的形状正好能乘（中间相等）。',
-            '',
-            '有了这条规则，只要知道几个基本部件的 Jacobian，就能拼出整个网络的导数。第 3 讲列出的常用 Jacobian（官方 notes 有推导）：',
+            "第 0.3 章的一元链式法则告诉我们：如果一个量经过多步传递才影响最终输出，总导数等于每一步导数的乘积。换到多输入、多输出的神经网络里，例如先做线性变换 $z = Wx + b$，再做激活 $h = f(z)$，这套法则的矩阵版同样简洁——**复合函数的 Jacobian 等于各层 Jacobian 的矩阵乘积**：",
+            "",
+            "$$\\frac{\\partial h}{\\partial x} = \\frac{\\partial h}{\\partial z}\\,\\frac{\\partial z}{\\partial x}$$",
+            "",
+            "为什么恰好是“矩阵乘法”，而不是把两张表逐格相乘？盯住某一个输入 $x_j$ 和某一个输出 $h_i$ 就能看清来龙去脉。轻轻拨动 $x_j$ 时，它不会只走一条单行道，而是会**同时**改变中间向量 $z$ 的每一个分量 $z_1, z_2, \\dots, z_m$；紧接着，每个 $z_k$ 的变化又会各自把影响传给 $h_i$。沿着第 $k$ 条路径传过去的变化率是两段偏导数的乘积 $\\frac{\\partial h_i}{\\partial z_k}\\frac{\\partial z_k}{\\partial x_j}$。回顾第 0.3 章的多元近似原理：当几个中间变量同时微调时，输出的总变化约等于各条路径贡献之和。把所有中间路径 $k$ 加起来，就得到：",
+            "",
+            "$$\\frac{\\partial h_i}{\\partial x_j} = \\sum_k \\frac{\\partial h_i}{\\partial z_k}\\frac{\\partial z_k}{\\partial x_j}$$",
+            "",
+            "对照第 0.1 章的矩阵乘法定义，右边正好是“第一个矩阵的第 $i$ 行”与“第二个矩阵的第 $j$ 列”做点积——这正是矩阵乘法第 $i$ 行第 $j$ 列的计算规则！（这种“多条路径的影响相加”的思想非常关键，第 2.5 章会在计算图里以“分叉处梯度相加”的形式再次登场。）",
+            "",
+            "务必注意相乘顺序：第 0.1 章指出矩阵乘法一般不满足交换律（$AB \\ne BA$）。书写链式法则时，**离最终输出越近的那一层越要写在左边**，相邻两项的中间维度（这里是 $z$ 的维数）刚好首尾对齐，乘出来才合法。",
+            "",
+            "有了这条拼装规则，我们就不必每次从头展开整张网络——只要掌握神经网络里最常见的四个基本部件的 Jacobian，就能像搭积木一样拼出任意层数的导数："
           ].join('\n'),
-          formulas: [{
-            title: '神经网络里最常用的四个 Jacobian',
-            latex: String.raw`\begin{gathered} \frac{\partial}{\partial x}\big(\htmlClass{fx-wx}{Wx + b}\big) = \htmlClass{fx-wx}{W} \qquad\qquad \frac{\partial}{\partial b}\big(\htmlClass{fx-b}{Wx + b}\big) = \htmlClass{fx-b}{I} \\[6pt] \frac{\partial}{\partial z}\,\htmlClass{fx-f}{f(z)} = \htmlClass{fx-f}{\mathrm{diag}\big(f'(z)\big)} \qquad\qquad \frac{\partial}{\partial u}\big(\htmlClass{fx-u}{u^\top h}\big) = \htmlClass{fx-u}{h^\top} \end{gathered}`,
-            parts: [
-              { key: 'wx', label: '对输入求导：就是 $W$', color: 'blue', text: '$W_{ik}$ 是 $W$ 第 $i$ 行第 $k$ 列的数。$z_i = \\sum_k W_{ik}x_k + b_i$（$k$ 取遍所有输入，这就是第 0.1 章“第 $i$ 行和 $x$ 做点积”），对 $x_j$ 求偏导，$b_i$ 不含 $x_j$，消失；求和里只有 $k = j$ 那一项留下，得 $W_{ij}$。所以整张表就是 $W$。和一元的 $\\frac{d}{dx}(wx) = w$ 一模一样，老师说“别想太复杂”。' },
-              { key: 'b', label: '对偏置求导：单位矩阵', color: 'gray', text: '$z_i = \\cdots + b_i$，$b_i$ 动一点，只有 $z_i$ 跟着动同样多，其他分量不动：对角线是 $1$、其余是 $0$，即单位矩阵 $I$。在链式法则里乘它等于没乘。' },
-              { key: 'f', label: '逐元素激活：对角矩阵', color: 'teal', text: '$h_i = f(z_i)$ 只依赖 $z_i$，所以 $\\partial h_i/\\partial z_j$ 在 $i \\ne j$ 时是 $0$，在 $i = j$ 时是 $f\'(z_i)$。$z$ 和 $h$ 一样长（都是 $m$ 维），所以是 $m\\times m$ 的对角矩阵。乘它就等于和 $f\'(z)$ 逐元素乘。' },
-              { key: 'u', label: '点积对 $u$ 求导', color: 'purple', text: '$u^\\top h = \\sum_i u_i h_i$，对 $u_i$ 的偏导是 $h_i$。只有一个输出，所以是一行：$h^\\top$。（第 2.4 章会讲，按“形状约定”我们会把它写成和 $u$ 同样形状的 $h$。）' },
-            ],
-          }],
+          formulas: [
+            {
+              title: "神经网络里最常用的四个 Jacobian",
+              latex: "\\begin{gathered} \\frac{\\partial}{\\partial x}\\big(\\htmlClass{fx-wx}{Wx + b}\\big) = \\htmlClass{fx-wx}{W} \\qquad\\qquad \\frac{\\partial}{\\partial b}\\big(\\htmlClass{fx-b}{Wx + b}\\big) = \\htmlClass{fx-b}{I} \\\\[6pt] \\frac{\\partial}{\\partial z}\\,\\htmlClass{fx-f}{f(z)} = \\htmlClass{fx-f}{\\mathrm{diag}\\big(f'(z)\\big)} \\qquad\\qquad \\frac{\\partial}{\\partial u}\\big(\\htmlClass{fx-u}{u^\\top h}\\big) = \\htmlClass{fx-u}{h^\\top} \\end{gathered}",
+              parts: [
+                {
+                  key: "wx",
+                  label: "线性变换对输入求导：$\\frac{\\partial(Wx+b)}{\\partial x} = W$",
+                  color: "blue",
+                  text: "按第 0.1 章的点积定义，第 $i$ 个输出可写为 $z_i = \\sum_k W_{ik} x_k + b_i$（$W_{ik}$ 是 $W$ 第 $i$ 行第 $k$ 列的数，$k$ 遍历所有输入维度）。对 $x_j$ 求偏导时，常数项 $b_i$ 不含 $x_j$ 直接消失；求和号里只有 $k = j$ 这一项含有 $x_j$，求导留下系数 $W_{ij}$。于是表里第 $i$ 行第 $j$ 列恰好是 $W_{ij}$，整张 Jacobian 矩阵就是 $W$ 本身——这与一元微积分里 $\\frac{d}{dx}(wx + b) = w$ 完全呼应。"
+                },
+                {
+                  key: "b",
+                  label: "线性变换对偏置求导：$\\frac{\\partial(Wx+b)}{\\partial b} = I$",
+                  color: "gray",
+                  text: "同样看 $z_i = \\sum_k W_{ik} x_k + b_i$：微调 $b_i$ 时，只有 $z_i$ 跟着增加完全相同的量（偏导数为 $1$），其他输出 $z_j$（$j \\ne i$）里压根没有 $b_i$（偏导数为 $0$）。整张表只有主对角线为 $1$、其余全为 $0$，正是单位矩阵 $I$。在链式法则中乘上 $I$ 等于保持不变。"
+                },
+                {
+                  key: "f",
+                  label: "逐元素激活函数：$\\frac{\\partial f(z)}{\\partial z} = \\mathrm{diag}(f'(z))$",
+                  color: "teal",
+                  text: "逐元素激活把同一个一元函数 $f$ 分别套在每个分量上：$h_i = f(z_i)$。因此 $h_i$ 只受 $z_i$ 影响，与其他分量 $z_j$（$j \\ne i$）无关，非对角线元素全是 $0$；对角线位置 $(i, i)$ 的偏导数就是一元导数 $f'(z_i)$。由于 $z$ 与 $h$ 维度相同（同为 $m$ 维），得到 $m\\times m$ 的对角矩阵 $\\mathrm{diag}(f'(z))$。结合上一节结论，在链式法则里乘它直接化为与 $f'(z)$ 逐元素乘。"
+                },
+                {
+                  key: "u",
+                  label: "点积对向量求导：$\\frac{\\partial(u^\\top h)}{\\partial u} = h^\\top$",
+                  color: "purple",
+                  text: "把点积展开成求和 $u^\\top h = \\sum_i u_i h_i$，固定 $h$ 对第 $i$ 个分量 $u_i$ 求偏导，仅第 $i$ 项留下来，结果为 $h_i$。因为点积的输出只有一个数，按 Jacobian 规则排成一行（$1\\times m$），正是列向量 $h$ 的转置 $h^\\top$。（第 2.4 章引入“形状约定”后，我们会再把它写成与 $u$ 同形的列向量 $h$。）"
+                }
+              ]
+            }
+          ],
           math: [
-            '官方 notes 还直接给出了一个以后会反复用到的结果（这里不推导）：设 $l$ 是送进 softmax 的分数向量（每个类别一个分数），$\\hat y = \\mathrm{softmax}(l)$；真实分布 $y$ 写成独热向量（正确类别处是 $1$，其余是 $0$）；损失是两者的交叉熵（第 2.2 章）。那么',
-            '',
-            '$$\\frac{\\partial J}{\\partial l} = \\hat y - y$$',
-            '',
-            '**预测的分布减去真实的分布**。这和第 1.4 章 word2vec 的梯度 $-u_o + \\sum_x P(x\\mid c)\\,u_x$ 形状一样：都是“模型的预测 − 真实的答案”。梯度下降减去它，就是第 1.4 章说的“观察到的 − 期望的”。',
+            "在分类网络的输出层，还有一个以后会反复派上用场的现成梯度结论（详细分步推导较长，这里先掌握结论与直觉）。设送进 softmax 之前各类的原始打分向量为 $l$，经 softmax 归一化后得到预测概率分布 $\\hat y = \\mathrm{softmax}(l)$；真实类别写成**独热向量** $y$（只在正确类别的位置为 $1$，其余位置全为 $0$）；用第 2.2 章的交叉熵 $J$ 衡量两者差距。把 softmax 与交叉熵合在一起应用链式法则，繁杂的中间项会彼此抵消，最终留下极为干净的表达式（这里按与 $l$ 同形的列向量写出；若严格按 Jacobian 行写法则是 $(\\hat y - y)^\\top$）：",
+            "",
+            "$$\\frac{\\partial J}{\\partial l} = \\hat y - y$$",
+            "",
+            "也就是**预测的概率分布减去真实的分布**。不妨用二分类直觉检验一下符号：假设正确类别是第 $1$ 类，即 $y = [1,\\ 0]$，而模型预测 $\\hat y = [0.7,\\ 0.3]$，则梯度为 $[-0.3,\\ +0.3]$。梯度下降要**减去**梯度，于是第 $1$ 类的打分会被调大、第 $2$ 类的打分会被压低，正好把预测往真相推近！这与第 1.4 章推导 word2vec 得到的梯度 $-u_o + \\sum_x P(x\\mid c)\\,u_x$ 如出一辙：核心都是“模型的期望预测 − 真实观察”，减去它就是朝着真实答案纠偏。"
           ].join('\n'),
           example: [
-            '一层 ReLU 网络：$W = \\begin{bmatrix} 1 & -1 \\\\ 2 & 0.5 \\end{bmatrix}$，$b = [0,\\ -1]$，$x = [1,\\ 2]$，$h = \\mathrm{ReLU}(Wx + b)$。',
-            '',
-            '1. 前向（从输入出发，一步步算出每一层的值，直到输出；第 2.5 章会正式讲）：$z = Wx + b = [1 - 2 + 0,\\ \\ 2 + 1 - 1] = [-1,\\ 2]$。',
-            '2. ReLU 的导数：$z_1 < 0$ 处是 $0$，$z_2 > 0$ 处是 $1$，所以 $\\frac{\\partial h}{\\partial z} = \\mathrm{diag}([0, 1])$。',
-            '3. 相乘：$\\frac{\\partial h}{\\partial x} = \\mathrm{diag}([0, 1])\\,W = \\begin{bmatrix} 0 & 0 \\\\ 2 & 0.5 \\end{bmatrix}$。',
-            '',
-            '第一行全是 $0$：第一个神经元的输入是负的，ReLU 把它关掉了，$x$ 怎么动它都输出 $0$。第二行就是 $W$ 的第二行。像第一节那样，只把 $x_1$（或 $x_2$）加 $0.01$，看 $h$ 变多少，得到的也是这个矩阵（第 2.5 章会把这种做法叫数值梯度）。',
+            "用一组小数字走完一层 ReLU 网络的完整手算。设权重 $W = \\begin{bmatrix} 1 & -1 \\\\ 2 & 0.5 \\end{bmatrix}$，偏置 $b = [0,\\ -1]$，输入 $x = [1,\\ 2]$，网络先算线性变换 $z = Wx + b$，再经激活函数 $h = \\mathrm{ReLU}(z)$（回忆第 2.2 章：$\\mathrm{ReLU}(t) = \\max(0, t)$，负数归零、正数原样通过）。求 $\\frac{\\partial h}{\\partial x}$：",
+            "",
+            "1. **前向计算**（从输入出发逐层算出中间值，第 2.5 章会正式命名为前向传播）：",
+            "   $$z = Wx + b = \\begin{bmatrix} 1\\times 1 + (-1)\\times 2 + 0 \\\\ 2\\times 1 + 0.5\\times 2 - 1 \\end{bmatrix} = \\begin{bmatrix} -1 \\\\ 2 \\end{bmatrix}$$",
+            "   再过 ReLU 得 $h = [0,\\ 2]$。",
+            "2. **求激活层的 Jacobian**：$z_1 = -1 < 0$，ReLU 在负半轴恒为 $0$，导数是 $0$；$z_2 = 2 > 0$，在正半轴斜率是 $1$。套用逐元素激活公式得 $\\frac{\\partial h}{\\partial z} = \\mathrm{diag}([0, 1])$。",
+            "3. **用链式法则相乘**：已知 $\\frac{\\partial z}{\\partial x} = W$，于是",
+            "   $$\\frac{\\partial h}{\\partial x} = \\frac{\\partial h}{\\partial z}\\,\\frac{\\partial z}{\\partial x} = \\mathrm{diag}([0, 1])\\,W = \\begin{bmatrix} 0 & 0 \\\\ 0 & 1 \\end{bmatrix}\\begin{bmatrix} 1 & -1 \\\\ 2 & 0.5 \\end{bmatrix} = \\begin{bmatrix} 0 & 0 \\\\ 2 & 0.5 \\end{bmatrix}$$",
+            "",
+            "结果很直观：第一行全为 $0$，因为第 $1$ 个神经元的线性输出 $z_1 = -1$ 落在了负区间，被 ReLU 直接关掉了，在附近轻微拨动 $x$，它的输出始终死守 $0$；第 $2$ 个神经元处于正区间，导数为 $1$，所以第二行原样保留了 $W$ 的第二行。",
+            "",
+            "照第一节的方法检验：保持 $x_2 = 2$ 不变，只把 $x_1$ 从 $1$ 增加 $0.01$ 到 $1.01$，新算得 $z = [-0.99,\\ 2.02]$，过 ReLU 得 $h = [0,\\ 2.02]$，比原先的 $[0,\\ 2]$ 多了 $[0,\\ 0.02]$，正好等于第一列 $[0,\\ 2]$ 乘以 $0.01$（只把 $x_2$ 加 $0.01$ 同样会得到增量 $[0,\\ 0.005]$，吻合第二列）。这种用微小扰动核对导数的办法，第 2.5 章会作为**数值梯度**正式用于检验代码。",
+            "",
+            "到这里还缺关键一块：上面求的是输出对输入向量 $x$ 的导数，但训练网络真正需要更新的是二维权重矩阵 $W$。如何求损失对整个矩阵 $W$ 的梯度？第 2.4 章马上就用本章的四个部件解开这个问题。"
           ].join('\n'),
-          takeaway: '多变量的链式法则 = Jacobian 相乘；记住四个部件：$Wx + b$ 对 $x$ 是 $W$，对 $b$ 是 $I$，逐元素激活是 $\\mathrm{diag}(f\'(z))$，$u^\\top h$ 对 $u$ 是 $h^\\top$。',
-        },
+          takeaway: "多变量链式法则就是各层 Jacobian 按“输出在左、输入在右”做矩阵相乘；牢记四个基础件：$Wx+b$ 对 $x$ 为 $W$、对 $b$ 为 $I$，逐元素激活为 $\\mathrm{diag}(f'(z))$，$u^\\top h$ 对 $u$ 为 $h^\\top$。"
+        }
       ],
       pitfalls: [
-        { wrong: 'Jacobian 的形状是“输入个数 × 输出个数”', right: '是**输出个数 × 输入个数**（$m\\times n$）：每一行对应一个输出，每一列对应一个输入。' },
-        { wrong: '逐元素激活 $h = f(z)$ 的 Jacobian 每一格都是 $f\'$', right: '$h_i$ 只依赖 $z_i$，所以只有对角线上是 $f\'(z_i)$，其余都是 $0$。' },
-        { wrong: '$\\mathrm{diag}(d)\\,v$ 要做完整的矩阵乘法才能算', right: '对角矩阵乘向量就是**逐元素乘** $d \\odot v$，实际计算时根本不用把矩阵写出来。' },
-        { wrong: '多变量的链式法则是把各层的 Jacobian 逐元素相乘', right: '是**矩阵相乘**：$x_j$ 通过每个中间量影响输出，各条路的贡献要加起来，这正是矩阵乘法。' },
+        {
+          wrong: "把 Jacobian 的形状记成“输入个数 × 输出个数”",
+          right: "正确形状是**输出个数 × 输入个数**（$m\\times n$）：每一行对应一个输出，每一列对应一个输入，这样才和 $n$ 维输入向量相乘时维度对齐。"
+        },
+        {
+          wrong: "认为逐元素激活 $h = f(z)$ 的 Jacobian 矩阵每个格子都是 $f'$",
+          right: "逐元素激活中 $h_i$ 只由对应的 $z_i$ 决定，不受其他分量影响，因此只有主对角线上是 $f'(z_i)$，非对角线位置全是 $0$。"
+        },
+        {
+          wrong: "以为计算 $\\mathrm{diag}(d)\\,v$ 必须先拼出完整的方阵再做矩阵乘法",
+          right: "对角矩阵乘向量等价于**逐元素乘** $d \\odot v$，实际推导和编程时都无需构造整张 $m\\times m$ 矩阵，省时又省内存。"
+        },
+        {
+          wrong: "把多变量链式法则当成各层 Jacobian 对应位置逐元素相乘",
+          right: "必须做**矩阵乘法**：单个输入 $x_j$ 会经由全部中间分量共同影响输出 $h_i$，需要把所有中间路径的贡献求和，这恰好是矩阵乘法的行点积列。"
+        }
       ],
       quiz: [
         {
-          kind: '概念判断',
-          q: '函数 $f$ 有 $3$ 个输入、$2$ 个输出。它的 Jacobian 是什么形状？',
-          options: ['$2\\times 3$', '$3\\times 2$', '$3\\times 3$', '$1\\times 3$'],
+          kind: "概念判断",
+          q: "若函数 $f$ 接收 $3$ 个输入、输出 $2$ 个数，它的 Jacobian 矩阵是什么形状？",
+          options: ["$2\\times 3$", "$3\\times 2$", "$3\\times 3$", "$1\\times 3$"],
           answer: 0,
-          explain: '行数 = 输出个数 $2$，列数 = 输入个数 $3$。',
-          why: ['对。', '反了：每一行对应一个输出。', '只有输入、输出个数相同时才是方阵。', '那是只有一个输出时的梯度。'],
+          explain: "Jacobian 矩阵的行数等于输出个数（$2$），列数等于输入个数（$3$），所以形状是 $2\\times 3$。",
+          why: [
+            "正确：行数对应 $2$ 个输出，列数对应 $3$ 个输入。",
+            "行列写反了：每一行对应一个输出，每一列对应一个输入。",
+            "只有当输入个数与输出个数相等时，Jacobian 才是方阵。",
+            "只有 $1$ 个输出时，梯度才只有 $1$ 行；本题有 $2$ 个输出。"
+          ]
         },
         {
-          kind: '计算',
-          q: '$\\mathrm{diag}([2, 3])$ 乘向量 $[1, 4]$，结果的第二个分量是多少？',
-          answer: 12, tol: 1e-9,
-          explain: '对角矩阵乘向量 = 逐元素乘：$[2\\times 1,\\ 3\\times 4] = [2, 12]$。',
+          kind: "计算",
+          q: "计算对角矩阵 $\\mathrm{diag}([2, 3])$ 乘以列向量 $[1, 4]$，所得结果的第 $2$ 个分量是多少？",
+          answer: 12,
+          tol: 1e-09,
+          explain: "对角矩阵乘向量等价于逐元素乘：$[2, 3] \\odot [1, 4] = [2\\times 1,\\ 3\\times 4] = [2,\\ 12]$，因此第 $2$ 个分量是 $12$。"
         },
         {
-          kind: '计算',
-          q: '$z = Wx$，$W = \\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}$。$\\partial z_2 / \\partial x_1$ 是多少？',
-          answer: 3, tol: 1e-9,
-          explain: '$\\partial z/\\partial x = W$，第 2 行第 1 列是 $3$。直接看：$z_2 = 3x_1 + 4x_2$，对 $x_1$ 求导得 $3$。',
+          kind: "计算",
+          q: "已知线性变换 $z = Wx$，其中 $W = \\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}$。偏导数 $\\partial z_2 / \\partial x_1$ 等于多少？",
+          answer: 3,
+          tol: 1e-09,
+          explain: "因为 $\\frac{\\partial z}{\\partial x} = W$，所以 $\\frac{\\partial z_2}{\\partial x_1}$ 就是 $W$ 第 $2$ 行第 $1$ 列的元素 $3$。直接展开也能验证：$z_2 = 3x_1 + 4x_2$，对 $x_1$ 求偏导得 $3$。"
         },
         {
-          kind: '概念判断',
-          q: '为什么逐元素激活 $h = f(z)$ 的 Jacobian 是对角矩阵？',
-          options: ['因为 $f$ 是非线性的', '因为 $h_i$ 只依赖 $z_i$，和其他分量无关', '因为 $z$ 和 $h$ 一样长', '因为激活函数的导数总是正的'],
+          kind: "概念判断",
+          q: "为什么逐元素激活函数 $h = f(z)$ 的 Jacobian 矩阵一定是对角矩阵？",
+          options: ["因为激活函数 $f$ 必须是非线性的", "因为每个输出 $h_i$ 只依赖对应的 $z_i$，与其他分量无关", "因为输入 $z$ 和输出 $h$ 的长度相等", "因为激活函数的导数处处大于零"],
           answer: 1,
-          explain: '$h_i = f(z_i)$，改变 $z_j$（$j \\ne i$）不影响 $h_i$，所以非对角线上的偏导数都是 $0$。',
-          why: ['线性的逐元素函数（比如 $h_i = 2z_i$）也是对角的，关键不在非线性。', '对。', '一样长只说明它是方阵，不说明它是对角的。', 'ReLU 的导数可以是 $0$，而且正负和对角无关。'],
+          explain: "逐元素激活满足 $h_i = f(z_i)$，调整任意其他分量 $z_j$（$j \\ne i$）都不会影响 $h_i$，所以所有非对角线偏导数 $\\partial h_i/\\partial z_j$ 都等于 $0$，仅主对角线可能非零。",
+          why: [
+            "不对：哪怕是线性的逐元素缩放（如 $h_i = 2z_i$），其 Jacobian 同样是对角矩阵，关键在“逐元素独立”而非非线性。",
+            "正确：当 $j \\ne i$ 时 $h_i$ 不含 $z_j$，因此所有非对角线元素都是 $0$。",
+            "不对：输入输出等长只能保证 Jacobian 是方阵，不能保证非对角线全为 $0$（例如方阵 $W$ 构成的 $z = Wx$ 就通常不是对角的）。",
+            "不对：例如 ReLU 在负半轴导数为 $0$，且导数的正负号并不决定矩阵是否为对角阵。"
+          ]
         },
         {
-          kind: '计算',
-          q: '正文的 ReLU 例子里，$\\partial h/\\partial x = \\begin{bmatrix} 0 & 0 \\\\ 2 & 0.5 \\end{bmatrix}$。如果把 $x_1$ 增加 $0.01$（$x_2$ 不变），$h_2$ 大约增加多少？',
-          answer: 0.02, tol: 1e-6,
-          explain: '第 2 行第 1 列是 $2$：$x_1$ 每动 $1$，$h_2$ 动 $2$。所以增加约 $2\\times 0.01 = 0.02$。',
-        },
+          kind: "计算",
+          q: "在正文的一层 ReLU 网络例子中，算得 $\\partial h/\\partial x = \\begin{bmatrix} 0 & 0 \\\\ 2 & 0.5 \\end{bmatrix}$。若保持 $x_2$ 不变，只把 $x_1$ 增加 $0.01$，输出分量 $h_2$ 大约会增加多少？",
+          answer: 0.02,
+          tol: 1e-06,
+          explain: "矩阵第 $2$ 行第 $1$ 列是 $\\partial h_2/\\partial x_1 = 2$，表示 $x_1$ 每增加 $1$ 个单位，$h_2$ 约增加 $2$ 个单位。当 $x_1$ 增加 $0.01$ 时，$h_2$ 约增加 $2\\times 0.01 = 0.02$。"
+        }
       ],
       takeaways: [
-        '导数（一个数）、梯度（一行）、**Jacobian**（$m\\times n$ 的表）是同一个想法：输入动一点，输出动多少。',
-        '$\\mathrm{diag}(d)\\,v = d\\odot v$（逐元素乘）；单位矩阵 $I$ 乘什么都不变。',
-        '**多变量链式法则 = Jacobian 相乘。**',
-        '常用 Jacobian：$\\frac{\\partial(Wx+b)}{\\partial x} = W$，$\\frac{\\partial(Wx+b)}{\\partial b} = I$，$\\frac{\\partial f(z)}{\\partial z} = \\mathrm{diag}(f\'(z))$，$\\frac{\\partial(u^\\top h)}{\\partial u} = h^\\top$。',
-        'softmax 加交叉熵的梯度是 $\\hat y - y$：预测减真实。',
+        "一元导数（一个数）、多输入梯度（$1\\times n$ 行向量）与 **Jacobian 矩阵**（$m\\times n$ 表格）源于同一个问题：输入微调一点，输出跟着动多少。",
+        "对角矩阵乘向量等价于逐元素乘 $\\mathrm{diag}(d)\\,v = d \\odot v$（行向量左乘亦然）；单位矩阵 $I$ 乘任何对象都不改变原值。",
+        "**多变量链式法则就是各层 Jacobian 的矩阵相乘**，且离输出越近的层越写在左边。",
+        "必背四个常用 Jacobian：$\\frac{\\partial(Wx+b)}{\\partial x} = W$，$\\frac{\\partial(Wx+b)}{\\partial b} = I$，$\\frac{\\partial f(z)}{\\partial z} = \\mathrm{diag}(f'(z))$，$\\frac{\\partial(u^\\top h)}{\\partial u} = h^\\top$。",
+        "softmax 接交叉熵损失对原始分数 $l$ 的梯度极为简洁：$\\frac{\\partial J}{\\partial l} = \\hat y - y$，即预测分布减去真实分布。"
       ],
-      source: 'CS224N 第 3 讲中段（梯度、Jacobian、链式法则、逐元素激活和其他常用 Jacobian）；官方 notes《Computing Neural Network Gradients》（Jacobian 的推导与 softmax 加交叉熵的梯度）。讲课顺序参考了 2024 年同一讲的录像。',
-    },
+      source: "对应 CS224N 第 3 讲中段（梯度、Jacobian、链式法则、逐元素激活与其他常用 Jacobian），并参考课程讲义《Computing Neural Network Gradients》（Jacobian 推导与 softmax 加交叉熵的梯度）及 2024 年第 3 讲授课顺序。"
+    }
   ]);
 })(window);

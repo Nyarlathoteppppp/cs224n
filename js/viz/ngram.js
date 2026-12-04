@@ -19,7 +19,7 @@
 
   function mount(el) {
     const part = h('div');
-    el.append(h('div.viz-row', segmented([{ value: 'count', label: '① 数次数' }, { value: 'gen', label: '② 逐词生成' }], 'count', (v) => show(v), '实验'), part));
+    el.append(h('div.viz-row', segmented([{ value: 'count', label: '① 数次数' }, { value: 'gen', label: '② 逐词生成' }], 'count', (v) => show(v), '演示切换'), part));
     const countPane = countView(), genPane = genView();
     function show(v) { part.innerHTML = ''; part.append(v === 'count' ? countPane : genPane); }
     show('count');
@@ -44,7 +44,7 @@
     }
     const reset = button('恢复课件的数', () => { ctx = 1000; books = 400; exams = 100; sCtx.set(ctx); sBooks.set(books); sExams.set(exams); render(); });
     const pane = h('div.ng-pane',
-      h('p.viz-note', '语料里数出的次数（课件的原数：1000、400、100）。拖动滑块，看条件概率怎么变；把某个计数拖到 0 试试。后面接 books 和接 exams 的次数加起来，不能超过前文出现的次数，所以拖动时另一个计数可能被自动调小。'),
+      h('p.viz-note', '这里展示语料中统计到的出现次数（课件原例为 1000、400、100）。拖动滑块可观察条件概率如何变化，也可以把某一项拉到 0 看看会发生什么。由于后接 books 与后接 exams 的次数之和不能大于前文的总次数，调高一项时，另一项会被自动下调。'),
       h('div.ng-sliders', sCtx, sBooks, sExams, reset), out, note);
     function render() {
       const table = { 'students opened their': ctx, 'students opened their books': books, 'students opened their exams': exams };
@@ -55,18 +55,18 @@
       if (pb == null) {
         out.append(h('div.ng-formula', 'P(w | students opened their) = count(students opened their w) / 0'));
         note.classList.add('is-bad');
-        note.append(h('b', '分母是 0：'), '语料里从来没出现过 “students opened their”，对任何词都算不出概率。课件给的补救是', h('b', '回退'), '：改用更短的前文，比如只看 “opened their”。');
+        note.append(h('b', '分母为零：'), '语料中从未出现过 “students opened their”，导致任何词都无法算出条件概率。课件提到的应对办法是', h('b', '回退'), '：缩短依赖的前文长度，例如只看 “opened their”。');
         return;
       }
       const other = Math.max(0, 1 - pb - pe);
-      out.append(bar('books', pb, 'is-a'), bar('exams', pe, 'is-b'), bar('其他各种词', other, 'is-c'),
+      out.append(bar('books', pb, 'is-a'), bar('exams', pe, 'is-b'), bar('其余词汇', other, 'is-c'),
         h('div.ng-formula', 'P(books | students opened their) = ' + books + ' / ' + ctx + ' = ' + fmt(pb, 3) + '，  P(exams | …) = ' + exams + ' / ' + ctx + ' = ' + fmt(pe, 3)));
       const zero = [books === 0 ? 'books' : null, exams === 0 ? 'exams' : null].filter(Boolean);
       if (zero.length) {
         note.classList.add('is-bad');
-        note.append(h('b', '分子是 0：'), '语料里没出现过 “students opened their ' + zero.join('” 或 “students opened their ') + '”，模型就认定它的概率是 0，哪怕它完全说得通。课件给的补救是', h('b', '平滑'), '：给词表里每个词的计数都加上一个很小的 δ。');
+        note.append(h('b', '分子为零：'), '语料中未曾记录过 “students opened their ' + zero.join('” 或 “students opened their ') + '”，模型便会把它的概率判为 0，即使句子在语境中合情合理。课件给出的处理方式是', h('b', '平滑'), '：为词表中每个词的计数统一加上一个极小的 δ。');
       } else {
-        note.append('4-gram 模型只看最近 3 个词，更前面的词（包括 proctor）都被扔掉了。有了 proctor（监考老师）这条线索，exams 本该更可能。');
+        note.append('4-gram 模型仅保留最近 3 个词作为条件，更早的语境（如 proctor）被直接丢弃。若能看到 proctor（监考老师），后接 exams 的概率本应更高。');
       }
     }
     render();
@@ -80,7 +80,7 @@
     const simBtn = button('按这个分布随机抽 100 次', () => simulate());
     const resetBtn = button('重来', () => { k = 0; render(); });
     const pane = h('div.ng-pane',
-      h('p.viz-note', 'Reuters 财经新闻语料（170 万词）上训练的三元模型：只看前两个词，给出下一个词的概率，抽一个，接上，再重复。柱子是课件列出的前五个词，“其他词”是剩下的概率。'),
+      h('p.viz-note', '这是一个在 Reuters 财经新闻语料（170 万词）上统计出的三元模型：每步只依据前两个词算出下一词的概率分布，从中抽取一个拼在句尾，如此循环。图中柱形展示课件列出的前五个候选词，“其他词”汇总了剩余概率。'),
       text, bars, h('div.viz-row', nextBtn, simBtn, resetBtn), sim, note);
     function words() { return STEPS[Math.min(k, STEPS.length - 1)]; }
     function render() {
@@ -90,7 +90,7 @@
       if (k >= STEPS.length) {
         text.innerHTML = '';
         text.append(h('span.ng-done', FULL));
-        note.append('这是课件给出的完整生成结果。一句一句读，语法大体通顺；整段读下来，意思前后不连贯。看更多的前文会好些，可 n 一大，稀疏和存储问题就更严重。');
+        note.append('以上就是课件展示的整段生成文本。拆开单句看，语法基本自然；连成整段读，语义却东拉西扯。拉长前文窗口虽能改善连贯性，但增大 n 会让数据稀疏和存储开销急剧恶化。');
         nextBtn.disabled = simBtn.disabled = true;
         return;
       }
@@ -102,15 +102,15 @@
       const other = 1 - st.dist.reduce((a, d) => a + d[1], 0);
       st.dist.forEach(([w, p]) => bars.append(bar(w, p, w === st.pick ? 'is-a' : '')));
       bars.append(bar('其他词', other, 'is-c'));
-      note.append('三元模型只看最近两个词：“' + ctxWords.slice(-2).join(' ') + '”。课件这一步抽到的是 “' + st.pick + '”。');
+      note.append('三元模型仅依据紧邻的两个前词：“' + ctxWords.slice(-2).join(' ') + '”。课件在这一步采样得到 “' + st.pick + '”。');
     }
     function simulate() {
       const st = words(), pairs = st.dist.concat([['其他词', 1 - st.dist.reduce((a, d) => a + d[1], 0)]]);
       const dist = Object.fromEntries(pairs), tally = new Map(pairs.map(([w]) => [w, 0]));
       for (let i = 0; i < 100; i++) { const w = NG.sample(dist, Math.random()); tally.set(w, tally.get(w) + 1); }
       sim.innerHTML = '';
-      sim.append(h('span.viz-note', '100 次里各抽到几次：'), ...[...tally].map(([w, n]) => h('span.ng-chip', w + ' × ' + n)));
-      sim.append(h('span.viz-note', '　概率大的词抽到得多，但概率小的词也有机会。'));
+      sim.append(h('span.viz-note', '100 次随机抽样的命中次数：'), ...[...tally].map(([w, n]) => h('span.ng-chip', w + ' × ' + n)));
+      sim.append(h('span.viz-note', '　高概率词更容易抽中，低概率词同样可能出现。'));
     }
     render();
     return pane;

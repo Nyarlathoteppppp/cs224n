@@ -4,180 +4,274 @@
   'use strict';
   root.CS224N.content.addChapters([
     {
-      id: 'c4-1', part: 'p4', seq: 1, num: '4.1', lectures: '第 4 讲',
-      title: '语言模型与 n-gram', en: 'Language models and n-grams',
-      hook: '“the students opened their ___”，空里最可能填什么？books、laptops、exams，还是 minds？能把下一个词猜好，说明模型懂了不少语言，也懂了不少世界。这一章讲什么是语言模型，以及深度学习之前人们是怎么靠数次数来做的。',
-      background: '在神经网络之前，语言模型靠数次数：在一大堆文本里数一数每个词组出现了多少次，这就是 n-gram 语言模型。官方 notes 说，语音识别和机器翻译系统用它给候选句子打分，挑出最像人话的那一句。第 4 讲称语言模型是“整门课最重要的概念”，今天的大部分 NLP 都是从它发展出来的。',
-      usedIn: '第 4.2、4.3 章用神经网络代替数次数，做出 RNN 语言模型；第 5 部分的 Transformer 和之后的大语言模型（ChatGPT 就是一个语言模型）做的仍然是同一件事：预测下一个词。',
+      id: "c4-1",
+      part: "p4",
+      seq: 1,
+      num: "4.1",
+      lectures: "第 4 讲",
+      title: "语言模型与 n-gram",
+      en: "Language models and n-grams",
+      hook: "看到 “the students opened their ___”，你的脑海里大概立刻会浮现出 books、laptops、exams，甚至 minds，却几乎不会想到 green 或 jumped。能稳妥地把下一个词猜出来，背后其实牵动着对语法、场景乃至世界运转方式的理解。怎样把“一句话听起来像不像自然的人话”变成计算机可以严格计算的概率？在神经网络普及之前，研究者首先采用了一条最直接的路线：在海量文本里统计连续词组出现的次数。",
+      background: "在神经网络进入自然语言处理之前，语音识别和机器翻译系统面临一个非常现实的难题：面对同一段音频或同一句外文，系统往往会生成多条候选句子，其中有些语法别扭或意思不通，系统需要一个能自动给句子打分的数学工具，从中挑出最像自然语言的那一句。这正是**语言模型**诞生的直接工程需求。为了实际算出句子概率，研究者开发出统计式的 **n-gram 语言模型**——通过统计大规模语料中短词组出现的频次来估计条件概率。几十年过去，今天的大语言模型（如 2022 年 11 月由 OpenAI 发布的 ChatGPT）早已用深度神经网络替代了计数查表，改变了计算条件概率的方式与能看到的上下文长度；但它们沿用的核心目标从未改变，依然是给定前文、预测下一个词的概率分布。",
+      usedIn: "本章建立的“给定前文、预测下一个词”的概率框架是后续所有序列建模的共同起点。第 4.2、4.3 章会用循环神经网络（RNN）替代数次数的查表法，解决固定短窗口与稀疏困境；第 5 部分的 Transformer 乃至当代大语言模型（包括 ChatGPT）虽然架构彻底更新，底层依然在做同一件事：一步步预测下一个词的概率分布。",
       goals: [
-        '说出语言模型的定义：给定前文，算出下一个词的概率分布；以及它和“一段文字的概率”的关系',
-        '说出为什么“预测下一个词”能考查语法、常识、推理等多种能力',
-        '用计数估计 n-gram 概率，并说出它依赖的马尔可夫假设',
-        '说出 n-gram 的稀疏和存储问题，以及平滑、回退两种补救',
+        "准确表述语言模型的数学定义——给定前文输出词表上所有候选词的概率分布，并说明它与“计算整段文字概率”之间的等价转换关系",
+        "通过具体填空例子，说明为什么“预测下一个词”能综合检验语法、常识、指代、情感与推理等多种能力",
+        "理解马尔可夫假设，并能用语料中的词组计数手算 n-gram 条件概率",
+        "解释 n-gram 面临的稀疏问题与存储问题，区分平滑与回退各自解决哪一种零计数困境，并说明为什么 $n$ 不宜过大"
       ],
-      prereq: [
-        { text: '条件概率与句子概率的链式分解', ch: 'c0-2' },
-        { text: '语料、词表', ch: 'c1-3' },
-      ],
+      prereq: [{ text: "条件概率与句子概率的链式分解", ch: "c0-2" }, { text: "语料与词表", ch: "c1-3" }],
       topics: [
         {
-          id: 'lm',
-          title: '语言模型：预测下一个词',
-          question: '什么是语言模型？为什么说它是这门课最重要的概念？',
+          id: "lm",
+          title: "语言模型：预测下一个词",
+          question: "怎样用数学衡量一段文字有多自然？为什么看似简单的“猜下一个词”会成为自然语言处理的核心任务？",
           intuition: [
-            '**语言模型**做的事情：已知前面的词，算出下一个词是词表里每一个词的概率。比如前文是 “the students opened their”，模型要给出一个概率分布：books 多少、laptops 多少、exams 多少、minds 多少……词表里每个词都有一个概率，加起来是 $1$。',
-            '',
-            '第 0.2 章说过，一整段文字的概率可以拆成“每一步已知前文、下一个词的概率”连乘起来。所以**会预测下一个词，就会给一段文字打分**；反过来也一样（会算整段的概率，用“前文接上 $w$ 的概率 ÷ 前文的概率”就能得到下一个词是 $w$ 的概率）。这两种说法是同一个语言模型。',
-            '',
-            '你每天都在用语言模型：手机输入法在你打出 “I’ll meet you at the” 之后，推荐 cafe、airport、office；搜索框在你输入 “what is the” 之后补全问题。第 4 讲列出的用途还有：语音识别、手写识别、拼写和语法纠错、判断一段文字是谁写的、机器翻译、自动摘要、对话。**ChatGPT 本身就是一个语言模型。**',
-            '',
-            '为什么这么重要？因为要把下一个词猜好，需要的知识非常多。第 4 讲给了七道填空题，每道考的东西都不一样：',
-            '',
-            '| 填空 | 考的是什么 |',
-            '|---|---|',
-            '| Stanford University is located in ___, California. | 常识 |',
-            '| I put ___ fork down on the table. | 语法 |',
-            '| The woman walked across the street, checking for traffic over ___ shoulder. | 指代：知道代词指的是谁 |',
-            '| I went to the ocean to see the fish, turtles, seals, and ___. | 词义和话题 |',
-            '| …the value I got from the two hours watching it was the sum total of the popcorn and the drink. The movie was ___. | 情感 |',
-            '| Iroh went into the kitchen to make some tea. Standing next to Iroh, Zuko pondered his destiny. Zuko left the ___. | 一些推理（更难） |',
-            '| I was thinking about the sequence that goes 1, 1, 2, 3, 5, 8, 13, 21, ___ | 一些基本的算术 |',
-            '',
-            '一个模型如果能在海量文本上把下一个词猜得很准，它就不得不学会这些东西。这就是第 4 讲说语言模型是“整门课最重要的概念”的原因。',
+            "在第 0.2 章里，我们已经学过条件概率与概率的链式分解；在第 1.3 章里，我们也认识了**语料**（供统计或训练使用的大量文本）与**词表** $V$（系统认识的所有词组成的集合）。现在把这两件工具合在一起，就能精确刻画“语言模型”到底在做什么。",
+            "",
+            "所谓**语言模型**（language model），核心任务只有一件：已知前面已经出现的一串词，算出紧接着出现的下一个词分别是词表里每一个词的概率。比如前文是 “the students opened their”，模型需要对词表里的每个词都给出一个非负概率：books 占多少、laptops 占多少、exams 占多少、minds 占多少，乃至完全不搭调的词占多少，并且词表里所有词的概率加起来恰好等于 $1$。把所有候选词及其对应概率排成一张完整清单，在概率论里就叫做**概率分布**（probability distribution）。",
+            "",
+            "这和“给整段文字打分”有什么关系？直接套用第 0.2 章的链式法则就能看清：一段长度为 $T$ 的文字，其联合概率可以一步步拆成“第 $1$ 个词的概率 $\\times$ 已知第 $1$ 个词时第 $2$ 个词的条件概率 $\\times$ 已知前 $2$ 个词时第 $3$ 个词的条件概率 $\\times \\dots$”。每一个乘数，恰好都是“给定前文，预测下一个词的概率”。因此，**只要会预测下一个词，把每一步的概率连乘起来，就能给任意一段文字打分**。反过来也同样成立：如果一个模型能算出任意一段文字的联合概率，那么按条件概率的定义，只需计算“前文接上词 $w$ 的整段概率 $\\div$ 仅有前文的概率”，就能反推出下一个词是 $w$ 的条件概率。可见，“预测下一个词”与“给整段文字分配概率”在数学上是完全等价的两种表述。",
+            "",
+            "这一能力早已渗透在日常工具里：手机输入法在你打出 “I’ll meet you at the” 后推荐 cafe、airport 或 office；搜索引擎在你敲下 “what is the” 后自动补全高频问题。更广义地说，语音识别、手写识别、拼写与语法纠错、判断一段文字出自哪位作者、机器翻译、自动摘要以及智能对话，背后都离不开语言模型给候选输出排序。今天广为人知的 **ChatGPT 本身就是一个语言模型**——它与早期统计语言模型做的仍是同一道数学题，区别在于背后用来算概率的机器从统计计数表换成了大规模神经网络。",
+            "",
+            "乍听之下，“给句子做完形填空”似乎只是文字游戏，为什么整个领域都把它视为最核心的任务？不妨亲手看七道风格迥异的填空题，体会把空填对究竟需要调用什么知识：",
+            "",
+            "| 填空 | 真正考查的能力 |",
+            "|---|---|",
+            "| Stanford University is located in ___, California. | 常识（需要知道斯坦福大学位于帕洛阿尔托等地理事实） |",
+            "| I put ___ fork down on the table. | 语法（英语中单数可数名词 fork 前需要 my、the、a 等限定词） |",
+            "| The woman walked across the street, checking for traffic over ___ shoulder. | 指代（识别代词 her 回指前文的 the woman） |",
+            "| I went to the ocean to see the fish, turtles, seals, and ___. | 词义与话题（顺着海洋动物这一语义类别联想同类词） |",
+            "| …the value I got from the two hours watching it was the sum total of the popcorn and the drink. The movie was ___. | 情感（从“两小时里只值回爆米花和饮料钱”的讽刺中判断电影糟糕） |",
+            "| Iroh went into the kitchen to make some tea. Standing next to Iroh, Zuko pondered his destiny. Zuko left the ___. | 推理（由 Zuko 站在 Iroh 身旁、而 Iroh 进了厨房，推出 Zuko 离开的地点是厨房，难度更高） |",
+            "| I was thinking about the sequence that goes 1, 1, 2, 3, 5, 8, 13, 21, ___ | 基本算术（识别相邻两数相加得后一项的规律，填出 34） |",
+            "",
+            "仔细推敲这七道题，会发现一个关键事实：并没有人为模型单独编写地理词典、语法规则、反讽识别器或数列求解器。但如果一个模型想要在海量真实文本上持续把下一个词猜得足够准，它别无选择，必须在训练过程中把语法、常识、指代、情感乃至推理规律一并内化。这正是“预测下一个词”看似朴素、却极具统摄力的根本原因。"
           ].join('\n'),
-          formulas: [{
-            title: '语言模型：已知前文，下一个词的概率分布',
-            latex: String.raw`P\big(\htmlClass{fx-next}{x^{(t+1)}}\ \big|\ \htmlClass{fx-ctx}{x^{(t)}, \dots, x^{(1)}}\big), \qquad \htmlClass{fx-next}{x^{(t+1)}} \in \htmlClass{fx-v}{V = \{w_1, \dots, w_{|V|}\}}`,
-            parts: [
-              { key: 'next', label: '下一个词', color: 'blue', text: '$x^{(t)}$ 是第 $t$ 个位置上的词（第 0.2 章的记号）。$x^{(t+1)}$ 可以是词表里的任何一个词，模型给每一个都算一个概率。' },
-              { key: 'ctx', label: '前文：已经出现的所有词', color: 'green', text: '从第 $1$ 个词到第 $t$ 个词。注意写的顺序是从近到远。' },
-              { key: 'v', label: '词表', color: 'gray', text: '$V$ 是词表，$|V|$ 是词表里词的个数（第 1.3 章）。$w_1, \\dots, w_{|V|}$ 只是把词表里的词编上号，和第 1.3 章的 $w_t$（文本里第 $t$ 个位置的词）不是一回事。' },
-            ],
-          }],
-          example: '把 “the students opened their books” 的概率拆开：$P(\\text{the})\\times P(\\text{students}\\mid\\text{the})\\times P(\\text{opened}\\mid\\text{the students})\\times P(\\text{their}\\mid\\text{the students opened})\\times P(\\text{books}\\mid\\text{the students opened their})$。每一个因子都是“已知前文、下一个词的概率”，正是语言模型要算的东西。',
-          takeaway: '语言模型 = 已知前文，给出下一个词的概率分布；连乘起来就是一段文字的概率。猜好下一个词，需要语法、常识、推理等多种知识。',
+          formulas: [
+            {
+              title: "语言模型：已知前文时下一个词的概率分布",
+              latex: "P\\big(\\htmlClass{fx-next}{x^{(t+1)}}\\ \\big|\\ \\htmlClass{fx-ctx}{x^{(t)}, \\dots, x^{(1)}}\\big), \\qquad \\htmlClass{fx-next}{x^{(t+1)}} \\in \\htmlClass{fx-v}{V = \\{w_1, \\dots, w_{|V|}\\}}",
+              parts: [
+                {
+                  key: "next",
+                  label: "待预测的下一个词",
+                  color: "blue",
+                  text: "沿用第 0.2 章的记号，$x^{(t)}$ 表示文本中第 $t$ 个位置上的词。待预测的 $x^{(t+1)}$ 可以取词表中的任意一个词，模型需要为每一个候选词都算出一个概率值。"
+                },
+                {
+                  key: "ctx",
+                  label: "已知前文（截至第 $t$ 步的所有词）",
+                  color: "green",
+                  text: "代表从第 $1$ 个词到第 $t$ 个词的完整历史。注意式子里的排列顺序是从离空位最近的 $x^{(t)}$ 一直写到最远的 $x^{(1)}$。"
+                },
+                {
+                  key: "v",
+                  label: "词表",
+                  color: "gray",
+                  text: "$V$ 表示词表，$|V|$ 是词表包含的词总数（见第 1.3 章）。这里的 $w_1, \\dots, w_{|V|}$ 只是把词表里的词依次编号，与第 1.3 章中用来表示“文本第 $t$ 个位置上的词”的 $w_t$ 含义不同，阅读时注意区分。"
+                }
+              ]
+            }
+          ],
+          example: [
+            "以五词句子 “the students opened their books” 为例，按链式法则将整句概率一步步展开：",
+            "",
+            "$P(\\text{the students opened their books}) = P(\\text{the}) \\times P(\\text{students} \\mid \\text{the}) \\times P(\\text{opened} \\mid \\text{the students}) \\times P(\\text{their} \\mid \\text{the students opened}) \\times P(\\text{books} \\mid \\text{the students opened their})$。",
+            "",
+            "可以看到，等号右边的每一个因子都是“已知此前全部词，求当前这个词出现的概率”，这正是语言模型每一步要输出的量。把这五个条件概率依次相乘，就得到了整句话的概率得分。"
+          ].join('\n'),
+          takeaway: "语言模型的核心是已知前文、输出词表上所有词的概率分布，连乘起来即可给整段文字打分；想要把下一个词猜准，模型必须综合掌握语法、常识、指代与推理等多种知识。"
         },
         {
-          id: 'ngram',
-          title: '数次数：n-gram 语言模型',
-          question: '$P(\\text{books}\\mid\\text{students opened their})$ 怎么从语料里数出来？',
+          id: "ngram",
+          title: "数次数：n-gram 语言模型",
+          question: "具体拿到一份语料，怎样把 $P(\\text{books}\\mid\\text{students opened their})$ 这样的条件概率真正算出来？",
           intuition: [
-            '深度学习之前的做法是数次数。先定义：**n-gram** 就是连续的 $n$ 个词。以 “the students opened their” 为例：',
-            '',
-            '- 1-gram（unigram）：the、students、opened、their',
-            '- 2-gram（bigram）：the students、students opened、opened their',
-            '- 3-gram（trigram）：the students opened、students opened their',
-            '- 4-gram：the students opened their',
-            '',
-            '前文可能很长，长前文在语料里几乎不会原样出现第二次，没法数。n-gram 语言模型做了一个简化，叫**马尔可夫假设**：**下一个词只取决于它前面的 $n - 1$ 个词**，更早的词一概不看。',
-            '',
-            '在这个假设下，条件概率可以用次数来估计（第 0.2 章讲过，条件概率就是“在 $B$ 出现的那些情况里，$A$ 也出现的比例”）：在语料里，前 $n-1$ 个词出现了多少次？其中后面紧跟着 $w$ 的有多少次？两个数一除就是概率。分子是一个 n-gram 的次数，分母是一个 $(n-1)$-gram 的次数。',
+            "明确了语言模型的目标后，最自然的想法是直接用第 0.2 章学过的频率视角来估计条件概率：想知道某段前文后面出现词 $w$ 的概率，只要去语料库里数一数这段完整前文一共出现了多少次，其中后面紧跟着 $w$ 的又占多少次，两者相除即可。",
+            "",
+            "可是把这套最朴素的做法放到真实句子上，马上就会碰壁。试想前文是一句包含十个词的话，比如 “as the proctor started the clock, the students opened their”。即使翻遍一座图书馆的书，这十个词一字不差连在一起出现的次数也几乎必然是 $0$。前文从来没原样出现过，分子和分母同时归零，直接数完整前文的办法根本算不下去。",
+            "",
+            "要走出这个死胡同，就必须做一个果断的简化：既然长前文太难原样重复，不如假设离空位最近的少数几个词已经承载了最关键的局部约束，更早的词暂且不看。为此，先定义一个基本概念——**n-gram**（n 元词组），指文本中连续出现的 $n$ 个词。以 “the students opened their” 为例，按不同长度切分可以得到：",
+            "",
+            "- 1-gram（unigram，一元词组）：the、students、opened、their",
+            "- 2-gram（bigram，二元词组）：the students、students opened、opened their",
+            "- 3-gram（trigram，三元词组）：the students opened、students opened their",
+            "- 4-gram（四元词组）：the students opened their",
+            "",
+            "有了这个记号，n-gram 语言模型的核心设计——**马尔可夫假设**（Markov assumption）——就可以一句话说清：它假设**下一个词的概率只取决于前面紧挨着的 $n - 1$ 个词**，更早出现的词一概忽略（在概率论里，“只看最近有限步、忘掉更遥远历史”的简化就叫马尔可夫假设）。之所以是 $n - 1$ 而不是 $n$，是因为这 $n - 1$ 个前文词加上 $1$ 个待预测的候选词，刚好拼成一个长度为 $n$ 的 n-gram。",
+            "",
+            "在这一假设下，原先无法统计的长前文条件概率被缩短成了固定长度的短前文条件概率。再回到第 0.2 章对条件概率的直观解释——“在事件 $B$ 发生的所有情形中，事件 $A$ 同时发生的比例”：分母取前 $n - 1$ 个词在语料里连在一起出现的总次数（一个 $(n-1)$-gram 的频次），分子取这 $n - 1$ 个词后面紧跟着候选词 $w$ 出现的次数（对应 n-gram 的频次），两数相除，就得到了 n-gram 模型的条件概率估计。而且很容易检验它的合理性：把词表里所有候选词的分子加起来，正好等于这段前文后面出现任意词的总次数（忽略句末边界），因此算出的概率天然之和为 $1$。"
           ].join('\n'),
-          formulas: [{
-            title: 'n-gram 的条件概率：两个次数相除',
-            latex: String.raw`P(\htmlClass{fx-w}{w} \mid \htmlClass{fx-ctx}{\text{students opened their}}) \;\approx\; \frac{\mathrm{count}(\htmlClass{fx-ctx}{\text{students opened their}}\ \htmlClass{fx-w}{w})}{\mathrm{count}(\htmlClass{fx-ctx}{\text{students opened their}})}`,
-            parts: [
-              { key: 'ctx', label: '前 $n-1$ 个词（这里 $n = 4$）', color: 'green', text: '马尔可夫假设：只看最近的 $3$ 个词。分母是这 $3$ 个词连在一起出现的次数。' },
-              { key: 'w', label: '候选的下一个词', color: 'blue', text: '分子是这 $3$ 个词后面紧跟着 $w$ 的次数，也就是 4-gram “students opened their $w$” 的次数。' },
-            ],
-          }],
+          formulas: [
+            {
+              title: "n-gram 条件概率公式：两个频次相除",
+              latex: "P(\\htmlClass{fx-w}{w} \\mid \\htmlClass{fx-ctx}{\\text{students opened their}}) \\;\\approx\\; \\frac{\\mathrm{count}(\\htmlClass{fx-ctx}{\\text{students opened their}}\\ \\htmlClass{fx-w}{w})}{\\mathrm{count}(\\htmlClass{fx-ctx}{\\text{students opened their}})}",
+              parts: [
+                {
+                  key: "ctx",
+                  label: "最近的前 $n-1$ 个词（此处 $n = 4$）",
+                  color: "green",
+                  text: "根据马尔可夫假设，4-gram 模型只截取空位前最近的 $3$ 个词作为条件，分母就是 “students opened their” 这 $3$ 个词在语料中连续出现的总次数。"
+                },
+                {
+                  key: "w",
+                  label: "候选的下一个词",
+                  color: "blue",
+                  text: "分子统计的是这 $3$ 个词后面紧接着出现候选词 $w$ 的次数，也就是完整 4-gram “students opened their $w$” 在语料里的出现频次。"
+                }
+              ]
+            }
+          ],
           example: [
-            '第 4 讲的例子：句子是 “as the proctor started the clock, the students opened their ___”（proctor 是监考老师）。4-gram 模型只看最近 $3$ 个词 “students opened their”，前面的都扔掉。假设在语料里：',
-            '',
-            '- “students opened their” 出现了 $1000$ 次；',
-            '- “students opened their books” 出现了 $400$ 次；',
-            '- “students opened their exams” 出现了 $100$ 次。',
-            '',
-            '那么 $P(\\text{books}\\mid\\text{students opened their}) = 400/1000 = 0.4$，$P(\\text{exams}\\mid\\text{students opened their}) = 100/1000 = 0.1$。',
-            '',
-            '课件接着问：**该不该把 “proctor” 这条线索扔掉？** 有监考老师在场，学生打开的更可能是试卷（exams）；可模型根本看不到这个词，只能按语料里的一般情况猜 books。',
+            "现在用一个具体句子来检验这套公式，并顺便看看它会漏掉什么。考虑句子 “as the proctor started the clock, the students opened their ___”（其中 proctor 指监考老师）。",
+            "",
+            "如果使用 4-gram 模型，按照马尔可夫假设，模型只能看到空位前最近的 $3$ 个词 “students opened their”，而把前面交代场景的 “as the proctor started the clock, the” 全部舍弃。这里用一组便于手算的小数字模拟语料统计结果：",
+            "",
+            "- “students opened their” 一共出现了 $1000$ 次；",
+            "- “students opened their books” 出现了 $400$ 次；",
+            "- “students opened their exams” 出现了 $100$ 次。",
+            "",
+            "直接代入频次比值公式，可以一步步算出两个候选词的概率：",
+            "",
+            "$P(\\text{books}\\mid\\text{students opened their}) = \\frac{400}{1000} = 0.4$",
+            "",
+            "$P(\\text{exams}\\mid\\text{students opened their}) = \\frac{100}{1000} = 0.1$",
+            "",
+            "模型认为填 books 的可能性是 exams 的四倍。可停下来想一想：**把 “proctor” 这条线索丢掉合理吗？** 只要读过前半句，任何人都能意识到考场里监考老师已经开始计时，学生翻开的理应是试卷（exams）而非课本（books）。然而 4-gram 模型的视野只有 $3$ 个词，根本触及不到远在几个词之前的 “proctor”，只能机械地套用语料中的一般频次。这个例子立刻引出了下一个关键问题：既然短窗口会丢失远处线索，我们能不能干脆把 $n$ 调得很大？"
           ].join('\n'),
-          visuals: [{ id: 'ngram', at: 'example', guide: '第一个标签页：拖动三个计数，看条件概率怎么变；把分子或分母拖到 $0$，看会出什么问题（下一节讲）。第二个标签页：用一个真实的三元模型（trigram 模型，即 $n = 3$ 的 n-gram 模型，只看前 $2$ 个词）逐词生成一句话。' }],
-          takeaway: 'n-gram 模型假设下一个词只取决于前 $n-1$ 个词，条件概率 = n-gram 的次数 ÷ $(n-1)$-gram 的次数。',
+          visuals: [
+            {
+              id: "ngram",
+              at: "example",
+              guide: "第一个标签页可让你手动拖动三个词组的计数滑块，直观观察条件概率怎样随分子、分母改变；不妨刻意把分子或分母拖到 $0$，先亲眼看看公式会在哪里失效（下一节专门讨论对策）。第二个标签页展示一个基于真实语料统计的三元模型（trigram，即 $n = 3$，每步只看前 $2$ 个词）如何一步步按概率抽样生成一句话。"
+            }
+          ],
+          takeaway: "n-gram 模型用马尔可夫假设把长前文截断为最近的 $n - 1$ 个词，再以“n-gram 频次 $\\div$ $(n-1)$-gram 频次”估计条件概率；它算起来直接，但会丢弃窗口之外的远程线索。"
         },
         {
-          id: 'problems',
-          title: '稀疏与存储',
-          question: '没见过的词组怎么办？$n$ 越大越好吗？',
+          id: "problems",
+          title: "稀疏与存储",
+          question: "语料里没见过的词组该怎么算概率？把 $n$ 设得越大，模型就会越好吗？",
           intuition: [
-            '数次数的办法有两个大问题。',
-            '',
-            '**1. 稀疏。** 语料再大，也不可能包含所有说得通的词组。',
-            '',
-            '- **分子是 $0$**：如果语料里碰巧从来没出现过 “students opened their laptops”，模型就认定 laptops 的概率是 $0$，哪怕它完全说得通。补救办法叫**平滑**：给词表里每个词的计数都加上一个很小的数 $\\delta$，这样没见过的词也有一点点概率。（分母也要相应加上 $\\delta|V|$，所有词的概率加起来才仍是 $1$；课件只写了加 $\\delta$，这半句是课件外。）',
-            '- **分母是 $0$**：如果 “students opened their” 这三个词连在一起从来没出现过，那么对任何词都算不出概率。补救办法叫**回退**：改用更短的前文，比如只看 “opened their”。',
-            '',
-            '$n$ 越大，词组越长，越难在语料里原样出现，**稀疏问题越严重**。所以课件说，$n$ 通常不超过 $5$。',
-            '',
-            '**2. 存储。** 模型要把语料里见过的每一个 n-gram 的次数都存下来。$n$ 变大或者语料变大，要存的东西都跟着变多，模型越来越大。',
-            '',
-            '用起来到底怎么样？第 4 讲在 Reuters 财经新闻语料（$170$ 万个词）上训练了一个三元模型（对 n-gram 来说，“训练”就是把语料里每个三元组、二元组出现的次数数一遍并存下来，不需要梯度下降），在笔记本电脑上几秒钟就建好了。“today the” 后面，company 和 bank 的概率都是 $0.153$：两个词碰巧在语料里出现的次数一样，模型分不出谁更合适，课件说这是稀疏造成的“粒度太粗”：概率只能是“次数 ÷ 前文次数”这样一档一档的值，两个词次数一样，概率就完全一样，哪怕其中一个明显更合适，模型也分不出来。用它一个词一个词地生成（每一步按概率抽一个词，接上去，再看最近两个词抽下一个），得到的文字一句一句读还算通顺，整段读下来意思却前后不连贯。要连贯就得看更多的前文，可 $n$ 一大，稀疏和存储问题又会更严重。',
+            "上一节的考场例子让人很自然地产生一个念头：既然 4-gram 看不到前面的 “proctor”，把 $n$ 增大到 $10$ 甚至 $20$ 不就行了吗？遗憾的是，只要顺着“数次数”的逻辑往前走一步，就会撞上两堵绕不开的墙。",
+            "",
+            "**1. 稀疏问题**",
+            "",
+            "所谓**稀疏**（sparsity），指的是语言中合法的词组组合极其庞大，哪怕语料规模再大，绝大多数说得通的词组在语料里出现的次数依然是 $0$，统计表里布满空洞。具体到条件概率公式 $\\frac{\\text{count}(\\text{前文 } w)}{\\text{count}(\\text{前文})}$，稀疏会引发两种截然不同的故障：",
+            "",
+            "- **分子为 $0$**：前文 “students opened their” 在语料里出现过，但恰好一次也没有紧跟着出现 “laptops”。按公式直接相除，模型会给出 $P(\\text{laptops}\\mid\\text{students opened their}) = 0$。这在语言模型里后果很严重——一旦把整句话的概率连乘起来，只要其中一步概率为 $0$，整句话的概率就会瞬间归零，完全通顺的句子会被判成“绝不可能”。针对分子为 $0$，常用的补救办法叫**平滑**（smoothing）：给词表里每一个词的计数都加上一个很小的正数 $\\delta$，让语料里没见过的词也能分到一点非零概率。为了保证所有候选词的概率加起来依然等于 $1$，分母必须同步加上 $\\delta |V|$（因为词表里一共有 $|V|$ 个词，每个词的分子都多了 $\\delta$，分子总和也就多了 $\\delta |V|$）。",
+            "- **分母为 $0$**：如果情况更糟，连前文 “students opened their” 这三个词本身在语料里一次都没连着出现过，分母直接等于 $0$，除法无从谈起，此时单靠给分子加 $\\delta$ 也无法分辨不同候选词的优劣。针对分母为 $0$，需要采用**回退**（backoff）：既然长度为 $3$ 的前文查不到记录，就主动缩短前文，退一步去查更短的二元前文 “opened their” 的统计分布；如果还是查不到，就继续回退到更短的前文。",
+            "",
+            "现在就能回答“$n$ 越大越好吗”这个问题了：词组每加长一个词，组合空间就乘以词表大小 $|V|$，长词组在语料里原样重现的机会急剧下降，分子和分母变成 $0$ 的情况会成倍恶化。因此，实用中的 n-gram 语言模型通常不会让 $n$ 超过 $5$。",
+            "",
+            "**2. 存储问题**",
+            "",
+            "另一方面，n-gram 模型必须把语料中实际出现过的每一个 n-gram 及其频次全部保存下来。不管是增大 $n$（需要记录更多更长的词组组合），还是扩大语料规模（见过的不同词组种类增加），这张频次表都会随之急剧膨胀，对内存和硬盘提出沉重负担。",
+            "",
+            "**真实语料上的表现如何？**",
+            "",
+            "不妨看一个真实的检验案例：在约 $170$ 万词的 Reuters 财经新闻语料上构建一个三元模型（trigram）。对 n-gram 来说，“训练”并不像神经网络那样需要反复迭代调参（例如梯度下降），而只是把语料通读一遍，数清每个三元组和二元组的频次并存进表里，在普通笔记本电脑上几秒钟就能完成。",
+            "",
+            "然而实际查看它算出的概率分布时，局限立刻暴露出来：在 “today the” 之后，company 与 bank 得到的概率竟然一模一样，都是 $0.153$。原因很朴素——它们在有限语料中碰巧出现了相同的整数次。由于概率只能取“整数次数 $\\div$ 前文次数”这样一格一格离散的数值，计数偏小时分辨率非常粗糙，两个词只要频次恰好相等，模型就完全分不出谁在当前语境下更合适。如果拿这个三元模型逐词生成文本（每一步按概率分布随机抽一个词拼在后面，再只看最新的两个词去抽下一个），生成的句子拆成三四个词的短片段读起来颇有几分财经新闻的腔调，可整段连起来读却前言不搭后语——因为模型每走一步就忘掉了两个词之前的主题。",
+            "",
+            "至此，我们清楚地看到了数次数路线的结构性天花板：$n$ 小了记不住远程线索，生成的文本缺乏整体连贯性；$n$ 大了又会立刻触发严重的稀疏与存储爆炸，而且它把 “students opened their” 与 “pupils opened their” 当成毫无关系的两条孤立记录，无法在相似词之间共享规律。要打破这一僵局，我们需要一种不再死记离散词组计数、而是用连续向量压缩前文信息的全新方法——这正是下一章引入神经网络语言模型的直接原因。"
           ].join('\n'),
           example: [
-            '课件给出的逐词生成过程（实验的第二个标签页可以一步步走）：',
-            '',
-            '| 前文 | 概率最大的几个词 | 抽到 |',
-            '|---|---|---|',
-            '| today the | company $0.153$，bank $0.153$，price $0.077$，italian $0.039$，emirate $0.039$ | price |',
-            '| today the price | of $0.308$，for $0.050$，it $0.046$，to $0.046$，is $0.031$ | of |',
-            '| today the price of | the $0.072$，18 $0.043$，oil $0.043$，its $0.036$，gold $0.018$ | gold |',
-            '',
-            '注意第三步抽到的 gold 只有 $0.018$ 的概率：生成时是**按概率随机抽**，不是每次都取最大的那个，所以小概率的词也会被抽到。',
+            "下面是在 Reuters 财经新闻语料的三元模型上，从 “today the” 出发逐步生成后续词语的真实记录（上一节交互实验的第二个标签页可以逐步演练这一过程）：",
+            "",
+            "| 当前前文 | 概率排名前几的候选词 | 本步抽到的词 |",
+            "|---|---|---|",
+            "| today the | company $0.153$，bank $0.153$，price $0.077$，italian $0.039$，emirate $0.039$ | price |",
+            "| today the price | of $0.308$，for $0.050$，it $0.046$，to $0.046$，is $0.031$ | of |",
+            "| today the price of | the $0.072$，18 $0.043$，oil $0.043$，its $0.036$，gold $0.018$ | gold |",
+            "",
+            "细看这张表，有两点很值得留意：第一，因为这是三元模型（$n = 3$），第二步实际上只根据最近两个词 “the price” 查表，第三步只根据 “price of” 查表，最早的 “today” 已经掉出窗口；第二，第三步抽中的 gold 概率只有 $0.018$，远低于排名第一的 the（$0.072$）。这是因为文本生成采用的是**按概率随机抽样**，而不是每一步都死板地挑概率最大的词——概率高的词被抽中的机会更大，但低概率词同样可能出现，从而带来表达上的多样性。"
           ].join('\n'),
-          takeaway: '没见过的词组让概率变成 $0$ 或算不出来（稀疏），见过的都要存下来（存储）；$n$ 越大两个问题越严重，平滑和回退只是部分补救。',
-        },
+          takeaway: "未见过的词组会导致概率归零或无法计算（稀疏），见过的词组又必须全部记录（存储）；$n$ 越大两类问题越严重，平滑与回退只能缓解而无法根除这一缺陷。"
+        }
       ],
       pitfalls: [
-        { wrong: '语言模型就是 RNN', right: '语言模型是一个**任务**：预测下一个词、给一段文字打分。n-gram 也是语言模型；RNN 是一种网络结构，可以用来做语言模型，也可以做别的事（下一章讲）。' },
-        { wrong: '$P(w\\mid\\text{students opened their}) = \\mathrm{count}(\\text{students opened their}\\ w) / \\mathrm{count}(w)$', right: '分母是**前文**“students opened their”出现的次数，不是 $w$ 自己的次数。' },
-        { wrong: '计数为 $0$，说明这个词组不可能出现', right: '只说明**语料里没见过**。这正是稀疏问题，平滑就是为了给没见过的词组留一点概率。' },
-        { wrong: '$n$ 取得越大，看的前文越多，模型就越好', right: '$n$ 越大越稀疏，要存的也越多。课件说 $n$ 通常不超过 $5$。' },
+        {
+          wrong: "语言模型指的就是 RNN",
+          right: "语言模型定义的是一个**任务**——已知前文预测下一个词的概率分布，或者给一段文字计算概率。统计计数做的 n-gram 是语言模型；RNN 只是一种神经网络结构，既可以用来实现语言模型，也可以用来完成其他序列任务（下一章会详细展开）。"
+        },
+        {
+          wrong: "$P(w\\mid\\text{students opened their}) = \\mathrm{count}(\\text{students opened their}\\ w) / \\mathrm{count}(w)$",
+          right: "分母应当是**前文** “students opened their” 在语料中连续出现的总次数，而不是候选词 $w$ 自身出现的次数。条件概率问的是“在前文出现的情况下，紧跟着出现 $w$ 占多少比例”，因此必须以前文的频次作分母。"
+        },
+        {
+          wrong: "词组在语料里的计数为 $0$，说明这个词组不可能在语言中出现",
+          right: "计数为 $0$ 只能说明**这份有限语料里碰巧没有收录到它**，并不代表它不合语法或不会出现。这正是稀疏问题的本质；平滑方法给每个候选词都加上一个微小正数 $\\delta$，就是为了避免把“没见过”武断地判成“概率为 $0$”。"
+        },
+        {
+          wrong: "$n$ 选得越大，能看到的前文越长，n-gram 模型的效果就一定越好",
+          right: "$n$ 增大确实会扩大前文窗口，但长词组在有限语料中重复出现的机会会迅速趋近于零，导致稀疏问题急剧恶化，同时需要存储的词组计数表也会成倍膨胀。因此在实际应用中，$n$ 通常不超过 $5$。"
+        }
       ],
       quiz: [
         {
-          kind: '计算',
-          q: '语料里 “opened their” 出现了 $60$ 次，“opened their books” 出现了 $12$ 次。三元模型给出的 $P(\\text{books}\\mid\\text{opened their})$ 是多少？',
-          answer: 0.2, tol: 1e-9,
-          explain: '$12/60 = 0.2$。分母是前文 “opened their” 的次数。',
+          kind: "计算",
+          q: "在某份语料中，“opened their” 一共出现了 $60$ 次，其中后面紧跟着 “books”（即完整三元组 “opened their books”）出现了 $12$ 次。按照三元模型（trigram）的计数公式，$P(\\text{books}\\mid\\text{opened their})$ 是多少？",
+          answer: 0.2,
+          tol: 1e-09,
+          explain: "按 n-gram 条件概率公式计算：$P(\\text{books}\\mid\\text{opened their}) = \\frac{12}{60} = 0.2$。注意分子是完整三元组 “opened their books” 的次数，分母是前文二元组 “opened their” 的次数。"
         },
         {
-          kind: '计算',
-          q: '“the students opened their” 里有多少个 trigram（连续 3 个词）？',
-          answer: 2, tol: 1e-9,
-          explain: 'the students opened、students opened their，一共 $2$ 个。$4$ 个词的句子里，连续 $3$ 个词的组合有 $4 - 3 + 1 = 2$ 个。',
+          kind: "计算",
+          q: "在词序列 “the students opened their” 中，一共包含多少个 trigram（连续 $3$ 个词组成的词组）？",
+          answer: 2,
+          tol: 1e-09,
+          explain: "把长度为 $3$ 的窗口从左向右依次滑动，可以得到 “the students opened” 和 “students opened their” 共 $2$ 个 trigram。一般地，包含 $L$ 个词的序列中共有 $L - n + 1$ 个 n-gram，这里 $4 - 3 + 1 = 2$。"
         },
         {
-          kind: '概念判断',
-          q: '4-gram 模型预测 “as the proctor started the clock, the students opened their ___” 时，看的是哪几个词？',
-          options: ['students opened their', '整句话', 'proctor started the clock', 'their'],
+          kind: "概念判断",
+          q: "用 4-gram 模型预测 “as the proctor started the clock, the students opened their ___” 的下一个词时，模型实际依赖的前文是哪几个词？",
+          options: ["students opened their", "整句话", "proctor started the clock", "their"],
           answer: 0,
-          explain: '4-gram 模型只看最近的 $n - 1 = 3$ 个词，前面的 proctor 被扔掉了。',
-          why: ['对。', '马尔可夫假设：只看最近 $n-1$ 个词。', '这些词离空太远，被扔掉了。', '那是 2-gram 模型看的。'],
+          explain: "4-gram 模型遵循马尔可夫假设，只看空位前面最近的 $n - 1 = 3$ 个词，也就是 “students opened their”；前面交代考场背景的 proctor 等词都会被丢弃。",
+          why: [
+            "正确。4-gram 模型只保留空位前最近的 $3$ 个词作为条件。",
+            "不对。受马尔可夫假设限制，n-gram 模型不会读取整句前文，只看最近的 $n - 1$ 个词。",
+            "不对。这些词距离空位太远，超出了最近 $3$ 个词的窗口，会被模型直接丢弃。",
+            "不对。只看空位前最近的 $1$ 个词是 2-gram（bigram）模型的做法，而 4-gram 会看最近 $3$ 个词。"
+          ]
         },
         {
-          kind: '概念判断',
-          q: '语料里从来没出现过 “students opened their” 这三个词连在一起。这时课件建议怎么办？',
-          options: ['回退：改用更短的前文，比如 “opened their”', '平滑：给每个词的计数加 δ', '把这个概率设成 1', '换一个更大的 n'],
+          kind: "概念判断",
+          q: "如果整份语料中从未出现过 “students opened their” 这三个词连在一起，估算 4-gram 条件概率时应当采取哪种补救措施？",
+          options: ["回退：改用更短的前文，比如“opened their”", "平滑：给每个词的计数加上一个正数 δ", "直接把这个概率设成 1", "换一个更大的 n"],
           answer: 0,
-          explain: '分母是 $0$，任何词的概率都算不出来，要回退到更短的前文。平滑解决的是分子为 $0$ 的情况。',
-          why: ['对。', '平滑解决的是分子为 $0$ 的情况；这里是分母为 $0$。', '没有依据。', '$n$ 越大越稀疏，只会更糟。'],
+          explain: "当整段前文从未在语料里出现时，条件概率公式的分母为 $0$，对词表里任何词都算不出有意义的比例。这时需要采用**回退**（backoff），改查更短的前文；而平滑针对的是分母不为 $0$、但某些候选词分子为 $0$ 的情形。",
+          why: [
+            "正确。分母为 $0$ 时无法直接相除，必须缩短窗口、回退到语料里出现过的更短前文。",
+            "不对。平滑解决的是“前文见过、但后接某个词没见过”（分子为 $0$）的情况；这里连前文本身都没出现过（分母为 $0$）。",
+            "不对。没有任何计数依据就将概率设为 $1$，既不合理也会破坏所有候选词概率之和为 $1$ 的约束。",
+            "不对。增大 $n$ 只会让词组更长、更难在语料中匹配，稀疏问题会更加严重。"
+          ]
         },
         {
-          kind: '概念判断',
-          q: '“I put ___ fork down on the table.” 这道填空主要考查语言模型的哪种能力？',
-          options: ['语法', '常识', '算术', '情感'],
+          kind: "概念判断",
+          q: "填空题 “I put ___ fork down on the table.” 主要考查语言模型的哪一类能力？",
+          options: ["语法", "常识", "算术", "情感"],
           answer: 0,
-          explain: '空里要填 my、the、a 这类词，取决于语法：名词 fork 前面需要一个限定词。第 4 讲把它标为“语法”。',
-          why: ['对。', '不需要关于世界的知识。', '没有数字。', '没有褒贬。'],
-        },
+          explain: "英语里单数可数名词 “fork” 前面必须搭配限定词（如 my、the、a），判断空里该填哪类词主要取决于句法规则，因此这道题考查的是语法能力。",
+          why: [
+            "正确。单数可数名词 “fork” 前需要限定词，空位选择由英语语法决定。",
+            "不对。补全 my、the 或 a 并不需要依赖外部世界的事实性常识。",
+            "不对。句子里没有涉及数字或数学规律计算。",
+            "不对。这句话只是中性陈述一个日常动作，不包含褒贬情感倾向。"
+          ]
+        }
       ],
       takeaways: [
-        '**语言模型**：已知前文，给出下一个词的概率分布；连乘起来就是一段文字的概率。ChatGPT 也是语言模型。',
-        '要把下一个词猜好，需要语法、常识、指代、情感、推理等多种知识，所以语言模型是整门课最重要的概念。',
-        '**n-gram 模型**假设下一个词只取决于前 $n-1$ 个词，条件概率 = n-gram 的次数 ÷ $(n-1)$-gram 的次数。',
-        'n-gram 的两个问题：**稀疏**（分子为 $0$ 用平滑，分母为 $0$ 用回退）和**存储**；$n$ 越大越严重，通常 $n \\le 5$。生成的文字句子通顺、整体不连贯。',
+        "**语言模型**：给定前文，输出词表上每个词作为下一个词的概率分布；按链式法则把每一步概率连乘，就得到整段文字的概率。当代大语言模型（如 ChatGPT）完成的依然是这一核心任务。",
+        "要想在海量文本上持续猜准下一个词，模型必须同时掌握语法、常识、指代、话题词义、情感乃至推理与基本算术，这使得“预测下一个词”成为自然语言处理的基石任务。",
+        "**n-gram 语言模型**基于马尔可夫假设，认为下一个词只取决于前面最近的 $n - 1$ 个词，并用语料中的频次之比（n-gram 次数 $\\div$ $(n-1)$-gram 次数）估计条件概率。",
+        "n-gram 面临**稀疏**（分子为 $0$ 用平滑，分母为 $0$ 用回退）与**存储**两大瓶颈，且 $n$ 越大问题越严峻，实用中通常 $n \\le 5$；它生成的文本局部通顺，但难以维持长距离连贯。"
       ],
-      source: 'CS224N 第 4 讲（语言模型的定义与用途、七道填空、n-gram、稀疏与存储、Reuters 三元模型）；官方 notes《Language Models, RNN, GRU and LSTM》第 1 节。',
-    },
+      source: "CS224N 第 4 讲（语言模型的定义与用途、七道填空示例、n-gram 计数估计、稀疏与存储问题、Reuters 语料三元模型演示）；课程官方笔记《Language Models, RNN, GRU and LSTM》第 1 节。"
+    }
   ]);
 })(window);

@@ -842,6 +842,177 @@ test('L14 p54: "_pier" is tokenised as _pi + er by rules 1, 3, 5', () => {
   eq(r.trace.map((t) => t.rule), [1, 3, 5]);
 });
 
+/* ───────── Parts 6–9: scaling, preference learning, LoRA and retrieval ───────── */
+const A = load('adaptation');
+
+test('Chapter 1.7: co-occurrence neighbours, a toy analogy and one-dimensional debiasing', () => {
+  const vocab = ['<START>', '晴天', '雨天', '适合', '散步', '阅读', '<END>'];
+  const corpus = ['<START> 晴天 适合 散步 <END>', '<START> 雨天 适合 阅读 <END>', '<START> 晴天 适合 阅读 <END>'];
+  const { X } = CO.cooccurrence(corpus.map((s) => s.split(' ')), 1, vocab);
+  near(L.cosine(X[1], X[2]), 1); near(L.cosine(X[2], X[4]), 0.5);
+  const vectors = { a: [0.2, 0.9, 0], b: [0.5, 0.8, 0], c: [0.2, 0, 0.9], school: [0.7, 0.1, 0.7],
+    room: [0.8, 0, 0.6], clinic: [0.6, 0.8, 0] };
+  const target = L.add(L.sub(vectors.b, vectors.a), vectors.c);
+  nearAll(['c', 'school', 'room', 'clinic'].map((w) => L.cosine(target, vectors[w])), [0.954, 0.942, 0.909, 0.213], 0.0005);
+  const g = [1, 0], v = [0.6, 0.8];
+  nearAll(L.sub(v, L.scale(g, L.dot(v, g))), [0, 0.8]);
+});
+
+test('Chapter 3.3: the 2n transitions interleave differently on a left and a right chain', () => {
+  const transitions = (words, heads) => DP.oracleTrace(words, heads).slice(1).map((s) => s.transition);
+  eq(transitions(['very', 'very', 'old', 'dog'], [null, 2, 3, 4, 0]), ['S', 'S', 'LA', 'S', 'LA', 'S', 'LA', 'RA']);
+  eq(transitions(['cats', 'chase', 'mice', 'daily'], [null, 0, 1, 2, 3]), ['S', 'S', 'S', 'S', 'RA', 'RA', 'RA', 'RA']);
+});
+
+test('Chapter 5.6: masked scaled scores, value mixture and greedy vocabulary readout', () => {
+  const rows = [[1, -Infinity, -Infinity], [0, 1, -Infinity], [0, 2, 1]].map((z) => P.softmax(z));
+  nearAll(rows, [[1, 0, 0], [0.269, 0.731, 0], [0.090, 0.665, 0.245]], 0.0005);
+  const h = L.vecmat(rows[2], [[1, 0, 0, 0], [0, 2, 0, 0], [0, 0, 2, 0]]);
+  const scores = L.vecmat(h, [[1, 0, 0, 0], [0, 0, -1, 1], [0, 0, 1, 1], [0, 1, 0, 0]]);
+  eq(L.argmax(scores), 3); near(P.softmax(scores)[3], 0.710, 0.001); near(P.nll(P.softmax(scores), 3), 0.343, 0.001);
+});
+
+test('Chapter 6.1: six BPE merges shorten the corpus by their non-overlapping counts', () => {
+  const text = 'Peter Piper picked a peck of pickled peppers';
+  const result = BPE.train(text, 6);
+  eq(BPE.pretokenize(text).join('').length, 44);
+  eq(result.steps.map((step) => step.corpus.flat().length), [40, 37, 34, 32, 30, 28]);
+  eq(result.steps.map((step) => step.vocab.length), [16, 17, 18, 19, 20, 21]);
+  eq(BPE.encode('_picker', result.merges).symbols, ['_pick', 'er']);
+});
+
+test('Chapter 6.2: MLM example counts only selected tokens, using unrounded probabilities', () => {
+  const correct = [P.softmax([2, 0, -1, -1])[0], P.softmax([-1, -1, 1, 1])[2]];
+  nearAll(correct, [0.809776, 0.440399], 1e-6);
+  near(P.mean(correct.map((p) => -Math.log(p))), 0.515536, 1e-6);
+  near(1000 * 0.15, 150); near(1000 * 0.15 * 0.8, 120);
+});
+
+test('Chapter 6.3: last-position classification heads produce the worked and quiz probabilities', () => {
+  const scores = L.add(L.matvec([[2, -1], [0.5, 0.5], [-1, 1]], [1, -0.5]), [0.2, 0, -0.2]);
+  nearAll(scores, [2.7, 0.25, -1.7]);
+  nearAll(P.softmax(scores), [0.910273, 0.078551, 0.011176], 1e-6);
+  const quiz = L.add(L.matvec([[1, 2], [1, -2]], [2, -1]), [0, -1]);
+  near(P.softmax(quiz)[1], 0.952574, 1e-6);
+});
+
+test('Chapter 7.2: a reward offset preserves the mean policy gradient and changes its variance', () => {
+  const p = [0.5, 0.5];
+  const scores = [1 - p[0], -p[0]];  // d log p(a) / dθ for p(0) = sigmoid(θ)
+  const verify = (rewards, variance) => {
+    const gradients = L.hadamard(scores, rewards), mean = L.dot(p, gradients);
+    near(mean, 1);
+    near(L.dot(p, gradients.map((g) => (g - mean) ** 2)), variance);
+  };
+  verify([3, -1], 0.25); verify([13, 9], 30.25);
+  near(L.dot([0.5, 0.3, 0.2], [2, -1, 4]), 1.5);
+  near(L.dot([0.3, 0.1, 0.6], [2, -1, 4]), 2.9);
+});
+
+test('Chapter 7.2: PPO surrogate clips only the favourable side for each advantage sign', () => {
+  const surrogate = (r, advantage) => Math.min(r * advantage, Math.min(1.2, Math.max(0.8, r)) * advantage);
+  nearAll([1.1, 1.5, 0.6].map((r) => surrogate(r, 2)), [2.2, 2.4, 1.2]);
+  nearAll([0.9, 0.5].map((r) => surrogate(r, -2)), [-1.8, -1.6]);
+  near(C.derivative((r) => surrogate(r, -2), 0.5), 0);
+});
+
+test('Chapter 7.2: reward model margins and KL-regularized two-answer example', () => {
+  const ref = [0.8, 0.2], rewards = [1, 2.5];
+  const optimum = A.klOptimum(ref, rewards, 1);
+  nearAll(optimum, [0.472, 0.528], 0.0005);
+  nearAll([ref, [0.5, 0.5], [0.01, 0.99], optimum].map((p) => L.dot(p, rewards) - P.kl(p, ref)),
+    [1.3, 1.527, 0.945, 1.528], 0.0005);
+  near(P.kl(ref, [0.5, 0.5]), 0.193, 0.0005);
+  nearAll([2, 0, -2].map((gap) => A.preference(gap, 0).loss), [0.127, 0.693, 2.127], 0.0005);
+});
+
+test('L07 p50: validation loss and constant tenfold compute ratio', () => {
+  nearAll([0.01, 1, 10, 100].map(A.scalingLoss), [3.205776, 2.57, 2.301087, 2.060313], 1e-6);
+  for (const compute of [0.01, 0.1, 1, 10]) near(A.scalingLoss(10 * compute) / A.scalingLoss(compute), 10 ** -0.048);
+});
+
+test('L08 REINFORCE: sample update agrees with derivative of reward times log probability', () => {
+  const logits = [0.3, -0.1, 0.4, -0.2], index = 1, rate = 0.35;
+  for (const reward of [-1, 0, 2]) {
+    const updated = A.reinforce(logits, index, reward, rate);
+    const gradient = C.gradient((z) => reward * Math.log(P.softmax(z)[index]), logits);
+    nearAll(updated.map((v, i) => (v - logits[i]) / rate), gradient, 1e-7);
+  }
+});
+
+test('L08 pair preferences: DPO reward difference cancels shared log Z; stronger preferences lower loss', () => {
+  const a = A.implicitReward(0.7, 0.5, 1), b = A.implicitReward(0.3, 0.5, 1);
+  const pair = A.preference(a, b);
+  near(pair.gap, Math.log(7 / 3)); near(pair.probability, 0.7); near(pair.loss, -Math.log(0.7));
+  near(A.preference(a + 12, b + 12).loss, pair.loss);
+  near(A.preference(1, 1).loss, Math.log(2));
+  ok(A.preference(-1, 1).loss > A.preference(0, 1).loss);
+});
+
+test('Chapters 7.3 and 7.4: sequence log probabilities recover the worked DPO margins', () => {
+  const gap = (beta, chosen, referenceChosen, other, referenceOther) =>
+    A.preference(A.implicitReward(Math.exp(chosen), Math.exp(referenceChosen), beta),
+      A.implicitReward(Math.exp(other), Math.exp(referenceOther), beta));
+  near(gap(0.5, -5, -4, -2.5, -3.5).gap, -1);
+  near(gap(0.5, -3, -4, -5.5, -3.5).gap, 1.5);
+  near(gap(0.5, -6, -8, -7, -5).gap, 2);
+  near(gap(0.1, -20, -24, -18, -16).gap, 0.6);
+  near(gap(0.2, -15, -20, -14, -13).gap, 1.2);
+});
+
+test('L08 p54: closed-form KL-regularized optimum normalizes and maximizes the stated objective', () => {
+  const ref = [0.4, 0.25, 0.2, 0.1, 0.05], rewards = [0, 0.5, 1, 1.5, 2];
+  const p = A.klOptimum(ref, rewards, 1);
+  nearAll(p, [0.184038, 0.189643, 0.250134, 0.206201, 0.169984], 1e-6);
+  for (const beta of [0.1, 1, 10]) {
+    const optimum = A.klOptimum(ref, rewards, beta);
+    near(L.sum(optimum), 1);
+    const objective = (q) => L.dot(q, rewards) - beta * P.kl(q, ref);
+    near(objective(optimum) - objective(ref), beta * P.kl(ref, optimum), 1e-10);
+  }
+  nearAll(A.klOptimum(ref, rewards, 1e9), ref, 1e-9);
+});
+
+test('L09 p48: LoRA counts both factors, including ranks at which compression disappears', () => {
+  eq(A.loraSizes(16, 16, 2), { full: 256, trainable: 64 });
+  eq(A.loraSizes(4, 4, 4), { full: 16, trainable: 32 });
+  eq(A.loraSizes(4096, 1024, 16), { full: 4194304, trainable: 81920 });
+  eq(A.loraSizes(4096, 4096, 8), { full: 16777216, trainable: 65536 });
+});
+
+test('Chapter 8.2: the rank-one branch and merged model give the same outputs', () => {
+  const W0 = [[1, 0, -1], [0, 2, 1], [-1, 1, 0], [2, -1, 1]], x = [1, 2, -1];
+  const a = [[1, 0, -1]], b = [[1], [-0.5], [0], [0.5]];
+  nearAll(L.matvec(W0, x), [2, 3, 1, -1]);
+  const merged = L.matAdd(W0, L.matScale(L.matmul(b, a), 2));
+  const separate = L.add(L.matvec(W0, x), L.scale(L.matvec(b, L.matvec(a, x)), 2));
+  nearAll(L.matvec(merged, x), separate); nearAll(separate, [6, 1, 1, 1]);
+});
+
+test('Chapter 8.3: adapter bottleneck, prefix gate and prompt storage counts', () => {
+  const x = [2, -1, 0, 3], down = [[1, 1, 0, -1], [0, -1, 2, 1]], up = [[0.5, 0], [0, 0.5], [-0.5, 0.5], [0, -0.5]];
+  const hidden = L.matvec(down, x).map(NN.activations.relu.f);
+  nearAll(hidden, [0, 4]); nearAll(L.add(x, L.matvec(up, hidden)), [2, 1, 2, 1]);
+  nearAll(L.add(L.scale([1, 0], 3 / 4), L.scale([0, 2], 1 / 4)), [0.75, 0.5]);
+  eq(2 * 512 * 16, 16384); eq(100 * 20 * 4096, 8192000);
+});
+
+test('Chapter 9.1: span endpoints and DPR rankings for the worked example and quiz', () => {
+  nearAll(P.softmax([2, 1, 0, 0]), [0.610, 0.225, 0.083, 0.083], 0.0006);
+  nearAll(P.softmax([0, 1, 1, 2]), [0.072, 0.197, 0.197, 0.534], 0.0006);
+  eq(A.retrieve([2, 1], [[2, 1], [1, 1], [-1, 1]]).map((r) => r.score), [5, 3, -1]);
+  eq(A.retrieve([3, -1], [[1, 2], [2, -1], [2, 3]]).map((r) => r.index), [1, 2, 0]);
+});
+
+test('L10 p20: both query rankings use the dot products of the chosen embeddings', () => {
+  const docs = [[0.95, 0.05], [0.08, 1], [0.5, 0.25], [0.25, 0.65]];
+  const first = A.retrieve([1, 0], docs), second = A.retrieve([0, 1], docs);
+  eq(first.map((item) => item.index), [0, 2, 3, 1]);
+  eq(second.map((item) => item.index), [1, 3, 2, 0]);
+  nearAll(first.map((item) => item.score), [0.95, 0.5, 0.25, 0.08]);
+  nearAll(second.map((item) => item.score), [1, 0.65, 0.25, 0.05]);
+});
+
 /* ───────── report ───────── */
 console.log(pass + ' passed, ' + fail + ' failed');
 if (fail) { console.log('\n' + failures.join('\n\n')); process.exitCode = 1; }

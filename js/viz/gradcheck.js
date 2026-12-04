@@ -38,7 +38,7 @@
     const dots = [0, 1, 2].map(() => s('circle', { r: 4.5, class: 'gc-dot' }));
     const ticks = [-1, 0, 1].map(() => s('text', { class: 'gc-tick', y: H - L.b + 18 }));
     const tickLines = [-1, 0, 1].map(() => s('line', { class: 'gc-tickline', y1: H - L.b, y2: H - L.b + 5 }));
-    const tooSmall = s('text', { x: X(4) - 8, y: L.t + 20, class: 'gc-hint', 'text-anchor': 'end' }, '三条线已经重合，看右图');
+    const tooSmall = s('text', { x: X(4) - 8, y: L.t + 20, class: 'gc-hint', 'text-anchor': 'end' }, '三条线已叠合，请看右图');
     const left = s('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'viz-svg', role: 'img', 'aria-label': 'x³ 的切线与两条割线' },
       s('defs', s('clipPath', { id: clipId }, s('rect', { x: L.l, y: L.t, width: W - L.l - L.r, height: H - L.t - L.b }))),
       s('line', { x1: L.l, y1: H - L.b, x2: W - L.r, y2: H - L.b, class: 'gc-axis' }),
@@ -76,20 +76,20 @@
       s('line', { x1: R.l, y1: R.t, x2: R.l, y2: H - R.b, class: 'gc-axis' }),
       s('polyline', { points: ptsOne.join(' '), class: 'gc-one' }),
       s('polyline', { points: ptsTwo.join(' '), class: 'gc-two' }),
-      s('text', { x: PX(2.5), y: PY(0.3), class: 'gc-lab one' }, '单侧：误差与 h 成正比'),
-      s('text', { x: PX(0.3), y: PY(-9), class: 'gc-lab two' }, '双侧：误差与 h² 成正比'),
-      s('text', { x: PX(10.8), y: PY(-1.2), class: 'gc-lab note', 'text-anchor': 'end' }, 'h 太小：相减丢掉有效数字，误差回升'),
+      s('text', { x: PX(2.5), y: PY(0.3), class: 'gc-lab one' }, '单侧：误差正比于 h'),
+      s('text', { x: PX(0.3), y: PY(-9), class: 'gc-lab two' }, '双侧：误差正比于 h²'),
+      s('text', { x: PX(10.8), y: PY(-1.2), class: 'gc-lab note', 'text-anchor': 'end' }, 'h 过小：相减丢失精度，误差反升'),
       s('text', { x: PX(10.8), y: PY(-2.2), class: 'gc-lab note', 'text-anchor': 'end' }, '（课件外）'),
-      s('text', { x: (R.l + W - R.r) / 2, y: H - 4, class: 'gc-axis-label' }, 'h（越往右越小）'),
+      s('text', { x: (R.l + W - R.r) / 2, y: H - 4, class: 'gc-axis-label' }, 'h（向右递减）'),
       marker, mOne, mTwo);
 
     /* ---------- readout ---------- */
     const cell = () => h('td.num');
     const rows = { one: [cell(), cell()], two: [cell(), cell()] };
     const table = h('table.gc-table',
-      h('thead', h('tr', h('th', ''), h('th', '算法'), h('th', '结果'), h('th', '与 48 的误差'))),
+      h('thead', h('tr', h('th', ''), h('th', '方法'), h('th', '数值'), h('th', '和 48 的偏差'))),
       h('tbody',
-        h('tr', h('td', h('span.gc-swatch.tangent')), h('td', '真实导数 3x²'), h('td.num', '48'), h('td.num', '—')),
+        h('tr', h('td', h('span.gc-swatch.tangent')), h('td', '精确导数 3x²'), h('td.num', '48'), h('td.num', '—')),
         h('tr', h('td', h('span.gc-swatch.one')), h('td', '单侧差分 (f(x+h) − f(x)) / h'), rows.one),
         h('tr', h('td', h('span.gc-swatch.two')), h('td', '双侧差分 (f(x+h) − f(x−h)) / 2h'), rows.two)));
     const note = h('p.viz-note.gc-note');
@@ -97,8 +97,8 @@
     const hSlider = slider('h', { min: 0, max: P_MAX, step: 0.1, value: p, format: (q) => sci(Math.pow(10, -q)),
       onInput: (q) => { p = q; render(); } });
     el.append(
-      h('div.viz-row', hSlider, h('span.viz-note', '往右拖，h 越来越小')),
-      h('div.gc-panels', h('figure', left, h('figcaption', '在 x = 4 附近：切线与两条割线')), h('figure', right, h('figcaption', '误差随 h 的变化（两条轴都是对数刻度）'))),
+      h('div.viz-row', hSlider, h('span.viz-note', '右拖滑块，h 逐步缩小')),
+      h('div.gc-panels', h('figure', left, h('figcaption', 'x = 4 处的切线与两条近似割线')), h('figure', right, h('figcaption', '误差随 h 的变化（双轴均为对数刻度）'))),
       table, note);
 
     function render() {
@@ -125,11 +125,11 @@
       rows.two[0].textContent = String(+e.two.toFixed(10)); rows.two[1].textContent = sci(Math.abs(e.two - TRUE));
       // from about h = 10^−4.3 on, the two-sided error stops shrinking: rounding takes over
       note.textContent = p <= 4.3
-        ? 'h 每缩小 10 倍，单侧差分的误差缩小约 10 倍，双侧差分的误差缩小约 100 倍。所以同一个 h 下，双侧准得多。'
-        : 'h 太小了：计算机只保留大约 16 位有效数字，f(x+h) 和 f(x−h) 几乎一样，一相减有效数字就丢了，误差反而回升（课件外）。这也是 h 一般取 10⁻⁴ 到 10⁻⁵、不取更小的原因之一。';
+        ? 'h 每缩为 1/10，单侧差分误差约降为 1/10，双侧差分约降为 1/100。因此在同一 h 下，双侧要准得多。'
+        : 'h 过小了：计算机约保留 16 位有效数字，f(x+h) 与 f(x−h) 几乎相等，相减会丢掉有效位，误差不降反升（课件外）。这也是 h 常取 10⁻⁴ 到 10⁻⁵ 而不取更小的原因之一。';
     }
     render();
   }
 
-  C.viz.register('grad-check', { title: '数值梯度检查', mount });
+  C.viz.register('grad-check', { title: '数值梯度验算', mount });
 })(window);

@@ -33,10 +33,10 @@
     const svg = s('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'viz-svg an-svg', role: 'img', 'aria-label': '二维词向量上的类比' },
       s('defs', head('an-h1-' + uid, 'an-h1'), head('an-h2-' + uid, 'an-h2')), grid, ray, Object.values(dots), ab, ct, target);
     const list = h('ol.an-rank'), question = h('div.an-q');
-    const pick = segmented(TASKS.map((t, i) => ({ value: i, label: t[0] + ' : ' + t[1] + ' :: ' + t[2] + ' : ?' })), task, (v) => { task = v; render(); }, '类比题');
-    const ex = segmented([{ value: true, label: '排除输入词' }, { value: false, label: '不排除' }], exclude, (v) => { exclude = v; render(); }, '是否排除输入词');
-    el.append(h('div.viz-row', pick), h('div.viz-row', ex), h('div.an-layout', svg, h('div', question, h('div.an-rank-head', '和目标的余弦相似度（越接近 1，方向越一致）'), list,
-      h('p.viz-note', '淡蓝色的线从原点穿过目标。排名比的是方向，也就是和原点连线的夹角，不是图上的距离：离目标点远的词，只要在这条线附近，分数也高。'))));
+    const pick = segmented(TASKS.map((t, i) => ({ value: i, label: t[0] + ' : ' + t[1] + ' :: ' + t[2] + ' : ?' })), task, (v) => { task = v; render(); }, '类比示例');
+    const ex = segmented([{ value: true, label: '排除输入词' }, { value: false, label: '不排除' }], exclude, (v) => { exclude = v; render(); }, '是否过滤输入词');
+    el.append(h('div.viz-row', pick), h('div.viz-row', ex), h('div.an-layout', svg, h('div', question, h('div.an-rank-head', '与目标的余弦相似度（越接近 1，夹角越小）'), list,
+      h('p.viz-note', '淡蓝色射线从原点出发穿过目标。评分沿这条射线方向比较夹角，不看两点间的直线距离（欧氏距离）：哪怕离目标点很远，只要贴近射线、夹角很小，分数依然很高。'))));
 
     function render() {
       const [a, b, c, extra] = TASKS[task];
@@ -60,12 +60,12 @@
         g.classList.toggle('input', [a, b, c].includes(w));
         g.classList.toggle('answer', w === ranked[0].word);
       });
-      question.innerHTML = a + ' : ' + b + ' :: ' + c + ' : <b>' + ranked[0].word + '</b><br><span class="viz-note">目标 = [' + t.map((v) => v.toFixed(2)).join(', ') + ']</span>';
+      question.innerHTML = a + ' : ' + b + ' :: ' + c + ' : <b>' + ranked[0].word + '</b><br><span class="viz-note">目标向量 = [' + t.map((v) => v.toFixed(2)).join(', ') + ']</span>';
       list.innerHTML = '';
       ranked.forEach((p) => list.append(h('li' + ([a, b, c].includes(p.word) ? '.input' : ''), h('span', p.word), h('span.an-score', p.score.toFixed(3)))));
     }
     render();
   }
 
-  C.viz.register('analogy', { title: '用向量做类比', mount });
+  C.viz.register('analogy', { title: '向量类比演示', mount });
 })(window);

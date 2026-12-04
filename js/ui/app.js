@@ -39,7 +39,6 @@
 
   /* ---------- table of contents ---------- */
   function chapterTag(c) {
-    if (c.kind === 'homework') return h('span.toc-tag', '作业');
     if (c.kind === 'extension') return h('span.toc-tag', '延伸');
     if (c.kind === 'appendix') return h('span.toc-tag', '附录');
     return null;
@@ -99,7 +98,7 @@
     });
     clear(box).put(hits.length
       ? hits.map((x) => h('a.toc-hit', { href: '#/c/' + x.c.id }, h('b', x.c.num + ' ' + x.c.title), h('small', '…' + x.snippet + '…')))
-      : h('p.muted', '没有找到“' + q + '”。'));
+      : h('p.muted', '未在目录或正文中找到“' + q + '”，可换用英文术语或更短的关键词重试。'));
     box.hidden = false; list.hidden = true;
   }
 
@@ -123,8 +122,8 @@
     return (list || []).map((v) => (v.type === 'video' ? C.viz.video(v) : C.viz.experiment(v)));
   }
   function block(label, content) {
-    if (!content || (Array.isArray(content) && !content.length)) return null;
-    return h('div.block', label ? h('div.block-label', label) : null, content);
+    const children = content.flat().filter(Boolean);
+    return children.length ? h('div.block', label ? h('div.block-label', label) : null, children) : null;
   }
   function prose(src) { return src ? h('div.prose', { html: md(src) }) : null; }
 
@@ -206,7 +205,7 @@
       const set = mastered(); if (masteredBox.checked) set.add(c.id); else set.delete(c.id);
       store.set('mastered', [...set]); buildTOC(); updateProgress();
     });
-    const noteArea = h('textarea.note-area', { id: 'note-' + c.id, rows: 4, placeholder: '这一章我理解了…… / 我还不确定……（自动保存在这个浏览器里）' });
+    const noteArea = h('textarea.note-area', { id: 'note-' + c.id, rows: 4, placeholder: '记下你的疑问、想法或推导草稿' });
     noteArea.value = store.get('note:' + c.id, '');
     const noteStatus = h('span.note-status');
     let noteTimer = null;
@@ -218,15 +217,15 @@
     const main = clear(document.getElementById('main-inner'));
     main.put(
       h('header.ch-header',
-        h('div.ch-kicker', h('span.badge' + (c.kind === 'extension' ? '.ext' : c.kind === 'homework' ? '.hw' : ''), '第 ' + part.num + ' 部分 · ' + part.title),
+        h('div.ch-kicker', h('span.badge' + (c.kind === 'extension' ? '.ext' : ''), '第 ' + part.num + ' 部分 · ' + part.title),
           c.lectures ? h('span', '对应 CS224N ' + c.lectures) : null),
         h('h1.ch-title', h('span', { html: plainInline(c.num + ' ' + c.title) }), c.en ? h('span.ch-en', c.en) : null),
-        (c.kind === 'extension' || c.extNote) ? h('div.ext-banner', { html: inline(c.extNote || '延伸章节：依据的是往年的讲课材料，不属于 CS224N Winter 2026 的课件。') }) : null,
-        c.stub ? h('div.stub-banner', '这一章的正文还在写。下面先列出本章要回答的问题和计划用到的可视化。') : null,
+        (c.kind === 'extension' || c.extNote) ? h('div.ext-banner', { html: inline(c.extNote || '延伸阅读：本节参考往年课程内容补充，未纳入 CS224N Winter 2026 当期主讲义，供按需拓展。') }) : null,
+        c.stub ? h('div.stub-banner', '本章正文仍在编写中，目前先展示核心问题与计划中的交互示意说明。') : null,
         c.hook ? h('div.ch-hook', h('span.ch-hook-label', '这一章要回答'), h('div', { html: md(c.hook) })) : null,
         c.background ? h('aside.ch-background', h('span.ch-background-label', '研究背景'), h('div', { html: md(c.background) })) : null,
         c.usedIn ? h('aside.ch-background.usedin', h('span.ch-background-label', '后面哪里会用到'), h('div', { html: md(c.usedIn) })) : null,
-        (c.goals || []).length ? h('div.ch-goals', h('b', '学完这一章，你能：'), h('ul', c.goals.map((g) => h('li', { html: inline(g) })))) : null,
+        (c.goals || []).length ? h('div.ch-goals', h('b', '读完本章后，可对照检验自己能否：'), h('ul', c.goals.map((g) => h('li', { html: inline(g) })))) : null,
         prereqBox(c)),
       flowbar,
       topics.map((t, k) => renderTopic(c, t, labels[k])),
@@ -236,8 +235,8 @@
       (c.takeaways || []).length ? h('section.ch-part#end-summary', { dataset: { flow: 'end-summary' } }, h('h2', '本章小结'),
         h('ol.summary-list', c.takeaways.map((t) => h('li', { html: inline(t) })))) : null,
       h('div.ch-footer',
-        h('section.notes', h('label', { for: 'note-' + c.id }, '用自己的话记下来'), h('p.muted', '哪里还没想通？先写下你的猜测，再去实验里验证。'), noteArea, noteStatus),
-        h('label.mastered', masteredBox, ' 我能不看网站，用自己的话讲清这一章'),
+        h('section.notes', h('label', { for: 'note-' + c.id }, '章节笔记'), h('p.muted', '笔记仅保存在当前浏览器本地，可在目录底部导出。'), noteArea, noteStatus),
+        h('label.mastered', masteredBox, ' 已掌握本章，能合上页面用自己的话讲清主线'),
         c.source ? h('p.source-note', { html: '内容依据：' + inline(c.source) }) : null,
         h('nav.ch-pager',
           prev ? h('a.pager.prev', { href: '#/c/' + prev.id }, h('small', '← 上一章'), h('span', prev.num + ' ' + prev.title)) : h('span'),
@@ -308,20 +307,20 @@
       const q = input.value.trim().toLowerCase();
       clear(list);
       const hits = entries.filter((g) => !q || (g.zh + g.en + (g.sym || '') + g.def).toLowerCase().includes(q));
-      if (!hits.length) list.appendChild(h('p.muted', entries.length ? '没有匹配的术语。' : '术语表还在整理。'));
+      if (!hits.length) list.appendChild(h('p.muted', entries.length ? '未找到匹配术语，可换用中文名、英文名或符号重试。' : '术语表暂无条目。'));
       hits.forEach((g) => list.appendChild(h('div.gl-item',
         h('div.gl-head', h('b', g.zh), h('span.gl-en', g.en), g.sym ? h('span.gl-sym', { html: C.dom.texHTML(g.sym) }) : null),
         h('div.gl-def', { html: md(g.def) }),
         g.ch && byId(g.ch) ? h('a.gl-link', { href: '#/c/' + g.ch }, '→ ' + byId(g.ch).num + ' ' + byId(g.ch).title) : null)));
     }
     input.addEventListener('input', draw);
-    main.put(h('h1', '术语表'), h('p.lead', '每个术语给出中文、英文、符号和一句话定义，并链接到讲它的那一章。'), input, list);
+    main.put(h('h1', '术语表'), h('p.lead', '汇总全书术语的中英文名称、释义及常见符号（如有）。点击条目链接可前往系统讲解它的章节。'), input, list);
     draw();
   }
 
   function renderFormulas() {
     const main = setPage('公式速查');
-    main.put(h('h1', '公式速查'), h('p.lead', '按章节顺序列出每章的核心公式。想看逐项解释，点右边的链接回到那一章。'));
+    main.put(h('h1', '公式速查'), h('p.lead', '按章节顺序列出全书关键公式。点击右侧链接可回到对应章节查看推导与逐项说明。'));
     let any = false;
     C.content.parts.forEach((part) => {
       const items = [];
@@ -332,7 +331,7 @@
       })));
       if (items.length) { any = true; main.put(h('section.fs-group', h('h2', '第 ' + part.num + ' 部分 · ' + part.title), items)); }
     });
-    if (!any) main.put(h('p.muted', '公式会随章节正文一起加入。'));
+    if (!any) main.put(h('p.muted', '当前暂无可展示的公式，随已发布章节的加载自动汇总于此。'));
   }
 
   function renderReview() {
@@ -352,12 +351,12 @@
       });
       for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
       const pick = pool.slice(0, 10);
-      clear(holder).put(h('p.muted', pool.length ? '这一轮从 ' + pool.length + ' 道题里随机抽了 ' + pick.length + ' 道，答题结果记到各章。' : '这个范围里没有符合条件的题。'),
+      clear(holder).put(h('p.muted', pool.length ? '已从符合条件的 ' + pool.length + ' 道题中随机抽取 ' + pick.length + ' 道。作答结果会同步到对应章节。' : '当前筛选条件下没有题目，请调整范围或状态。'),
         pick.map(({ q, c, i }) => h('div.review-item', h('a.review-src', { href: '#/c/' + c.id }, '来自 ' + c.num + ' ' + c.title),
           C.quiz.mount([q], c.id, [i]).querySelector('.quiz-card'))));
     }
     const withQuiz = C.content.parts.filter((p) => chapters().some((c) => c.part === p.id && quizOf(c).length));
-    main.put(h('h1', '综合测验'), h('p.lead', '按部分、按状态抽题：可以只做没做过的，或者只做上次答错的。'),
+    main.put(h('h1', '综合测验'), h('p.lead', '按章节范围与作答状态随机抽题，方便查漏或重做错题。'),
       h('div.row', h('span.muted', '范围'), C.dom.segmented([{ value: 'all', label: '全部' }].concat(withQuiz.map((p) => ({ value: p.id, label: '第 ' + p.num + ' 部分' }))), part, (v) => { part = v; draw(); }, '范围')),
       h('div.row', h('span.muted', '筛选'), C.dom.segmented([{ value: 'all', label: '全部题' }, { value: 'todo', label: '没做过' }, { value: 'wrong', label: '上次答错' }], scope, (v) => { scope = v; draw(); }, '筛选'),
         h('button.btn', { type: 'button', onclick: draw }, '换一组')), holder);

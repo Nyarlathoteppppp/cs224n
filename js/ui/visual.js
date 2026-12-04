@@ -13,14 +13,14 @@
   function has(id) { return !!registry[id]; }
 
   function specCard(kind, id, spec) {
-    const label = kind === 'video' ? '视频' : '交互实验';
+    const label = kind === 'video' ? '演示动画' : '规划实验';
     const rows = spec ? [
-      ['回答的问题', spec.question],
-      kind === 'video' ? ['顿悟点', spec.aha] : ['画什么、怎么交互', spec.what],
-      kind === 'video' ? null : ['用的数字', spec.data],
-    ].filter((r) => r && r[1]) : [['说明', '这个可视化还没有写规格。']];
+      ['拟探讨的问题', spec.question],
+      kind === 'video' ? ['设计要点', spec.aha] : ['计划展示与交互方式', spec.what],
+      kind === 'video' ? null : ['计划采用的数据', spec.data],
+    ].filter((r) => r && r[1]) : [['说明', '该可视化尚未补充设计说明，目前未实现。']];
     return h('div.visual.spec', { dataset: { visual: id } },
-      h('div.visual-head', h('span.visual-kind' + (kind === 'video' ? '.video' : ''), label), h('span.visual-title', spec ? spec.title : id), h('span.spec-status', '待实现')),
+      h('div.visual-head', h('span.visual-kind' + (kind === 'video' ? '.video' : ''), label), h('span.visual-title', spec ? spec.title : id), h('span.spec-status', '未实现')),
       h('div.visual-body', h('dl.spec-grid', rows.map(([k, v]) => [h('dt', k), h('dd', { html: C.md.render(v, { terms: false }) })]))));
   }
 
@@ -38,7 +38,7 @@
       const r = def.mount(body, ref.props || {});
       if (typeof r === 'function') cleanups.push(r);
     } catch (e) {
-      body.appendChild(h('p.warn-text', '实验加载失败：' + e.message));
+      body.appendChild(h('p.warn-text', '该交互实验未能正常加载，可刷新页面重试。报错信息：' + e.message));
       if (root.console) console.error(e);
     }
     return card;

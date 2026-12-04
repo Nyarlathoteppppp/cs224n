@@ -28,7 +28,7 @@
       index = i;
       if (i < 0) {
         highlight([]);
-        explain.innerHTML = '<p class="muted">点“下一步”逐项展开，或者直接点下面任意一项。</p>';
+        explain.innerHTML = '<p class="muted">点选公式中的任意一项可查看含义，也可按顺序逐步展开说明。</p>';
         counter.textContent = '0 / ' + steps.length;
         return;
       }

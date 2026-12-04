@@ -70,8 +70,8 @@
     noiseBox.addEventListener('change', () => { noisy = noiseBox.checked; render(); });
     const reseed = C.dom.button('换一批随机误差', () => { seed += 1; render(); });
     const status = h('p.viz-note.op-status');
-    el.append(h('div.viz-row', s1, s2, s3), h('div.viz-row', h('label.as-check', noiseBox, ' 每一步的梯度带随机误差（模拟每次只看一小批数据，编的，课件外）'), reseed), legend, svg, table, status,
-      h('p.viz-note', '碗在一个方向上很陡（等高线挤在一起），另一个方向很平缓。Adam 的学习率和 SGD 的含义不同（它每步大约走 α 那么远），所以单独调；它到了谷底附近不会自动放慢，会在附近徘徊，实际训练中常配合学习率逐渐变小（课件外）。'));
+    el.append(h('div.viz-row', s1, s2, s3), h('div.viz-row', h('label.as-check', noiseBox, ' 给每步梯度加入随机误差（模拟小批量采样，自编示例，课件外）'), reseed), legend, svg, table, status,
+      h('p.viz-note', '这只碗沿一个方向坡度很陡（等高线很密），沿另一方向较平缓。Adam 的 α 含义不同于 SGD（单步位移大约是 α），因此分开调节；它靠近谷底时不会自动减速，会在周围打转，实际训练常搭配逐步调小学习率（课件外）。'));
     function render() {
       table.innerHTML = '';
       const noise = noisy ? noiseFor(seed) : null;
@@ -82,12 +82,12 @@
         const tail = path.slice(-20).map(f), avg = tail.reduce((a, b) => a + b, 0) / tail.length;
         let len = 0;
         for (let i = 1; i < path.length; i++) len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
-        table.append(h('span.op-row.' + m.cls, m.label + '：最后 20 步的平均损失 ' + (isFinite(avg) && avg < 1e4 ? avg.toFixed(2) : '发散') +
-          '，路线总长 ' + (isFinite(len) && len < 1e4 ? len.toFixed(1) : '—')));
+        table.append(h('span.op-row.' + m.cls, m.label + '：末 20 步平均损失 ' + (isFinite(avg) && avg < 1e4 ? avg.toFixed(2) : '发散') +
+          '，路径总长 ' + (isFinite(len) && len < 1e4 ? len.toFixed(1) : '—')));
       });
       status.textContent = noisy
-        ? '路线越长、越弯，说明被误差推得越厉害。SGD 每一步都完全听这一次的梯度；动量把最近许多步平均起来，误差互相抵消，路线短而平稳。'
-        : '没有随机误差时，SGD 在这只碗上反而最稳；动量像有惯性的球，会冲过谷底再荡回来。把“SGD / 动量的学习率”调到 0.065 以上，SGD 也开始在陡的方向上来回跳。';
+        ? '路径越长越曲折，说明受随机误差干扰越大。SGD 每步只按当前梯度走；动量会累加平均近期多步方向，正负误差相互抵消，走得更短更稳。'
+        : '关闭随机误差后，SGD 在这只碗上反倒最平稳；动量自带惯性，容易冲过谷底再折返。把“SGD / 动量的学习率”拖过 0.065，SGD 也会在陡坡方向来回震荡。';
     }
     render();
   }

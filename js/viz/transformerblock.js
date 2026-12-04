@@ -7,13 +7,13 @@
   const { h, s, segmented, clear } = C.dom;
 
   const INFO = {
-    emb: ['嵌入 + 位置向量', '查出每个词的词向量，加上位置向量（第 5.3 章）。'],
-    mself: ['带掩码的多头自注意力', '每个词只看自己和前面的词（第 5.3 章的掩码），用多个头、缩放点积（第 5.4 章）。'],
-    self: ['多头自注意力（不带掩码）', '每个词看整句话里的所有词，两边的上下文都能用，就像双向 RNN（第 4.5 章）。'],
-    cross: ['交叉注意力', 'query 来自解码器这一层的向量，key 和 value 来自编码器最后的输出。解码器的每个词都能看源句子的每个词（第 5.1 章的注意力）。'],
-    norm: ['Add & Norm', '残差连接加上输入，再做层归一化（第 5.4 章）。'],
-    ff: ['前馈网络', '每个位置各自过同一个两层网络，提供非线性（第 5.3 章）。'],
-    out: ['线性层 + softmax', '把最上面的向量变成词表大小的分数，softmax 得到下一个词的概率。'],
+    emb: ['词嵌入 + 位置', '先查表取出每个词对应的词向量，再叠加上表示顺序的位置向量（第 5.3 章）。'],
+    mself: ['掩码多头自注意力', '靠掩码限制每个词只能参考自身与前文（第 5.3 章），并用多组头并行计算缩放点积（第 5.4 章）。'],
+    self: ['多头自注意力（无掩码）', '每个词都能关注整句里的全部词，同时吸收左右两侧语境，思路类似双向 RNN（第 4.5 章）。'],
+    cross: ['交叉注意力', '由解码器本层的向量充当 query，编码器顶层的输出充当 key 与 value；这样解码端每个词都能查询源句里的任意词（第 5.1 章的注意力）。'],
+    norm: ['Add & Norm', '通过残差连接把本层输出加回原输入，再对结果做层归一化（第 5.4 章）。'],
+    ff: ['前馈网络', '每个位置的向量各自通过同一个两层网络，用来引入非线性变换（第 5.3 章）。'],
+    out: ['线性层 + softmax', '将顶层向量映射成与词表等长的打分，再经 softmax 换算为下一个词的概率分布。'],
   };
   const STACK = {
     decoder: ['emb', 'mself', 'norm', 'ff', 'norm', 'out'],
@@ -21,9 +21,9 @@
     dec2: ['emb', 'mself', 'norm', 'cross', 'norm', 'ff', 'norm', 'out'],
   };
   const NOTE = {
-    decoder: '解码器：用来做语言模型，一个词一个词地生成。GPT-2、GPT-3 都是这种结构（官方 notes）。',
-    encoder: '编码器：和解码器只差一处，去掉了掩码，每个词都能看两边。第 6 部分的 BERT 就是这种结构。',
-    'enc-dec': '编码器-解码器：Transformer 论文最初的样子，用于机器翻译。左边编码器读源句子（不带掩码），右边解码器生成译文（带掩码），中间多了一层交叉注意力。',
+    decoder: '解码器形态：用于语言模型，逐词向后生成文本；GPT-2、GPT-3 均采用这一架构（官方 notes）。',
+    encoder: '编码器形态：相比解码器仅去掉了掩码，使每个词都能双向读取上下文；第 6 部分介绍的 BERT 就属于此类架构。',
+    'enc-dec': '编码器-解码器形态：即 Transformer 原论文面向机器翻译提出的架构。左侧编码器无掩码读取源句，右侧解码器带掩码生成译文，两者间增加了交叉注意力层。',
   };
 
   function mount(el) {
@@ -39,11 +39,11 @@
       const ys = keys.map((_, i) => y0 - i * (bh + gap));
       g.append(s('text', { x: x + 110, y: 18, class: 'sl-title', style: 'text-anchor:middle', text: title }));
       g.append(s('line', { x1: x + 110, y1: y0 + bh + 18, x2: x + 110, y2: y0 + bh + 2, class: 'tb-flow', 'marker-end': 'url(#tb-in)' }));
-      g.append(s('text', { x: x + 110, y: y0 + bh + 32, class: 'tb-in', text: '输入的词' }));
+      g.append(s('text', { x: x + 110, y: y0 + bh + 32, class: 'tb-in', text: '输入词' }));
       // the repeated block
       const top = ys[blockTo] - 6, bottom = ys[blockFrom] + bh + 6;
       g.append(s('rect', { x: x - 10, y: top, width: 240, height: bottom - top, rx: 10, class: 'tb-block' }));
-      g.append(s('text', { x: x - 16, y: top + 16, class: 'tb-rep', text: '重复很多层' }), s('text', { x: x - 16, y: top + 32, class: 'tb-rep small', text: '（每层参数不同）' }));
+      g.append(s('text', { x: x - 16, y: top + 16, class: 'tb-rep', text: '堆叠多层' }), s('text', { x: x - 16, y: top + 32, class: 'tb-rep small', text: '（各层参数独立）' }));
       // residual: the input of each sublayer also goes round it, straight into the Add & Norm above
       keys.forEach((k, i) => {
         if (k !== 'norm' || i < 1) return;
@@ -77,7 +77,7 @@
         svg.append(e.g, d.g);
         const fromY = e.ys[4] + 4, toY = d.ys[3] + d.bh / 2;
         svg.append(s('path', { d: 'M340,' + fromY + ' C 430,' + (fromY - 60) + ' 440,' + toY + ' 494,' + toY, class: 'tb-cross', 'marker-end': 'url(#tb-head)' }));
-        svg.append(s('text', { x: 417, y: Math.min(fromY, toY) - 30, class: 'tb-tag is-cross', style: 'text-anchor:middle', text: '编码器的输出 → key、value' }));
+        svg.append(s('text', { x: 417, y: Math.min(fromY, toY) - 30, class: 'tb-tag is-cross', style: 'text-anchor:middle', text: '编码器输出 → key、value' }));
       } else {
         const keys = STACK[form];
         const st = stack(keys, 270, form === 'decoder' ? '解码器' : '编码器', 1, 4, y0);
@@ -85,10 +85,10 @@
       }
       clear(note);
       note.append(sel ? h('div', h('b', INFO[sel][0] + '：'), INFO[sel][1]) : h('div', NOTE[form]));
-      note.append(h('div.viz-note', '这里按原始 Transformer 的 post-norm 顺序画：每个子层先加残差，再做 LayerNorm。图中“掩码”和“交叉”是本章对比三种结构的两处重点；实际模型还可能采用第 5.4 章讲的 pre-norm 等变体。编码器上面接什么输出层由任务决定。点任意一个方块看说明。'));
+      note.append(h('div.viz-note', '图示按原始 Transformer 的 post-norm 排布：注意力与前馈子层均先加残差，再过 LayerNorm；实际模型也常用第 5.4 章的 pre-norm 变体。“掩码”与“交叉”标出了三种架构的核心差异；编码器顶部输出层视任务而定。点任意方块看详情。'));
     }
     render();
   }
 
-  C.viz.register('transformer-block', { title: '三种 Transformer', mount });
+  C.viz.register('transformer-block', { title: '三种 Transformer 结构', mount });
 })(window);

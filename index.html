@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CS224N 中文教程</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%233346a8%27/%3E%3Ctext x=%2716%27 y=%2722%27 font-size=%2714%27 font-family=%27sans-serif%27 font-weight=%27700%27 fill=%27white%27 text-anchor=%27middle%27%3EN%3C/text%3E%3C/svg%3E">
-<meta name="description" content="按 Stanford CS224N（Winter 2026）的顺序，用中文、直觉和交互实验讲清楚 NLP 与深度学习：词向量、神经网络与反向传播、依存句法、语言模型与 RNN、注意力与 Transformer。">
+<meta name="description" content="面向自学者的 Stanford CS224N（Winter 2026）非官方中文交互教材。结合问题推演、公式拆解与本地交互实验，涵盖词向量、神经网络与反向传播、依存句法、RNN、Transformer、预训练、后训练、参数高效微调与 RAG。">
 <link rel="stylesheet" href="vendor/katex/dist/katex.min.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/layout.css">
@@ -41,13 +41,13 @@
     <input id="toc-search" class="toc-search" type="search" placeholder="搜索章节与正文…" autocomplete="off">
     <div id="toc-results" class="toc-results" hidden></div>
     <nav id="toc-list"></nav>
-    <div class="toc-foot">进度、笔记和答题记录只保存在这个浏览器里，不需要联网。<button id="export-notes" class="link-btn" type="button">导出笔记与进度（Markdown）</button></div>
+    <div class="toc-foot">学习进度、自测记录与笔记均仅存于当前浏览器本地，离线即可使用。<button id="export-notes" class="link-btn" type="button">导出笔记与进度（Markdown）</button></div>
   </aside>
   <div id="scrim" class="scrim"></div>
   <main id="main" tabindex="-1"><div id="main-inner" class="main-inner"></div></main>
   <aside id="viz-panel" class="viz-panel" aria-label="交互实验"></aside>
 </div>
-<noscript><p style="padding:24px">这个网站的公式和交互需要启用 JavaScript。</p></noscript>
+<noscript><p style="padding:24px">本教材的公式排版、本地笔记保存与交互实验均依赖 JavaScript，请先在浏览器中启用后再刷新页面。</p></noscript>
 
 <script src="vendor/katex/dist/katex.min.js"></script>
 <script src="vendor/markdown-it/dist/markdown-it.min.js"></script>
@@ -66,6 +66,7 @@
 <script src="js/core/gated.js"></script>
 <script src="js/core/attention.js"></script>
 <script src="js/core/bpe.js"></script>
+<script src="js/core/adaptation.js"></script>
 <!-- UI -->
 <script src="js/ui/dom.js"></script>
 <script src="js/ui/markdown.js"></script>
@@ -75,7 +76,9 @@
 <script src="js/ui/visual.js"></script>
 <!-- content -->
 <script src="data/course.js"></script>
+<script src="data/glossary.js"></script>
 <script src="data/visuals.js"></script>
+<script src="data/experiment-copy.js"></script>
 <script src="data/chapters/c0-1.js"></script>
 <script src="data/chapters/c0-2.js"></script>
 <script src="data/chapters/c0-3.js"></script>
@@ -108,6 +111,18 @@
 <script src="data/chapters/c5-4.js"></script>
 <script src="data/chapters/c5-5.js"></script>
 <script src="data/chapters/c5-6.js"></script>
+<script src="data/chapters/c6-1.js"></script>
+<script src="data/chapters/c6-2.js"></script>
+<script src="data/chapters/c6-3.js"></script>
+<script src="data/chapters/c6-4.js"></script>
+<script src="data/chapters/c7-1.js"></script>
+<script src="data/chapters/c7-2.js"></script>
+<script src="data/chapters/c7-3.js"></script>
+<script src="data/chapters/c7-4.js"></script>
+<script src="data/chapters/c8-1.js"></script>
+<script src="data/chapters/c8-2.js"></script>
+<script src="data/chapters/c8-3.js"></script>
+<script src="data/chapters/c9-1.js"></script>
 <!-- interactive experiments (js/viz/*.js) are added here as they are built -->
 <script src="js/viz/dotproduct.js"></script>
 <script src="js/viz/matvec.js"></script>
@@ -141,6 +156,10 @@
 <script src="js/viz/scaling.js"></script>
 <script src="js/viz/layernorm.js"></script>
 <script src="js/viz/transformerblock.js"></script>
+<script src="js/viz/lesson-helpers.js"></script>
+<script src="js/viz/pretraining.js"></script>
+<script src="js/viz/preference.js"></script>
+<script src="js/viz/adaptation.js"></script>
 <script src="js/ui/app.js"></script>
 </body>
 </html>

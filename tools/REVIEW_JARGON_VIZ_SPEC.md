@@ -10,7 +10,7 @@ Shared DOM helpers: `js/ui/dom.js`. Algorithms: `js/core/*.js` (loadable in Node
 probability, exponential and log functions, simple derivatives). No linear algebra beyond that, no machine learning,
 no NLP, no programming. They read the chapters in order (0.1 → 0.2 → … → 5.6, file `cX-Y.js` is chapter X.Y) and
 may rely only on the current chapter and earlier ones. `tests/taught.js` records where many terms are formally taught
-(incomplete). Chapters with `kind: 'homework'` explain an assignment's approach only and never give answers.
+(incomplete).
 
 This review has exactly two goals. Do not report anything else (style, typos, facts unrelated to these goals).
 

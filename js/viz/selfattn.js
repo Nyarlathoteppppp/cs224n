@@ -19,7 +19,7 @@
     let sel = [2, 0], show = 'scores';
     const top = h('div.sa-grid'), bottom = h('div.sa-grid'), note = h('div.sa-note');
     el.append(
-      h('div.viz-row', segmented([{ value: 'scores', label: '分数 XQ(XK)ᵀ' }, { value: 'weights', label: 'softmax 后的权重' }], show, (v) => { show = v; render(); }, '显示'), h('span.viz-note', '点表里的任意一格')),
+      h('div.viz-row', segmented([{ value: 'scores', label: '分数 XQ(XK)ᵀ' }, { value: 'weights', label: 'softmax 后的权重' }], show, (v) => { show = v; render(); }, '显示'), h('span.viz-note', '点击表中任意一格')),
       top, bottom, note);
 
     function matrix(title, M, opts) {
@@ -46,25 +46,25 @@
       clear(top); clear(bottom); clear(note);
       const dcols = ['1', '2', '3'];
       top.append(
-        matrix(texHTML('X') + '：每行一个词（第 ' + (i + 1) + ' 行出 query，第 ' + (j + 1) + ' 行出 key）', X, { rows: WORDS, cols: dcols, selRow: i, selRow2: i === j ? undefined : j }),
-        matrix(texHTML('Q') + '（按行的写法）', Q, { rows: dcols, cols: dcols }),
-        matrix(texHTML('K') + '（按行的写法）', K, { rows: dcols, cols: dcols }),
-        matrix(texHTML('XQ') + '：每行是 query', R.queries, { rows: WORDS.map((w, k) => 'q' + (k + 1)), cols: dcols, selRow: i, cls: 'is-q' }),
-        matrix(texHTML('XK') + '：每行是 key', R.keys, { rows: WORDS.map((w, k) => 'k' + (k + 1)), cols: dcols, selRow: j, cls: 'is-k' }),
-        matrix(texHTML('XV') + '：每行是 value', R.values, { rows: WORDS.map((w, k) => 'v' + (k + 1)), cols: dcols, cls: 'is-v' }));
+        matrix(texHTML('X') + '：每行对应一个词（第 ' + (i + 1) + ' 行生成 query，第 ' + (j + 1) + ' 行生成 key）', X, { rows: WORDS, cols: dcols, selRow: i, selRow2: i === j ? undefined : j }),
+        matrix(texHTML('Q') + '（按行表示）', Q, { rows: dcols, cols: dcols }),
+        matrix(texHTML('K') + '（按行表示）', K, { rows: dcols, cols: dcols }),
+        matrix(texHTML('XQ') + '：每行对应 query', R.queries, { rows: WORDS.map((w, k) => 'q' + (k + 1)), cols: dcols, selRow: i, cls: 'is-q' }),
+        matrix(texHTML('XK') + '：每行对应 key', R.keys, { rows: WORDS.map((w, k) => 'k' + (k + 1)), cols: dcols, selRow: j, cls: 'is-k' }),
+        matrix(texHTML('XV') + '：每行对应 value', R.values, { rows: WORDS.map((w, k) => 'v' + (k + 1)), cols: dcols, cls: 'is-v' }));
       const M = show === 'scores' ? R.scores : R.weights;
       const maxS = Math.max(...R.scores.flat());
       bottom.append(
-        matrix(show === 'scores' ? '分数：第 i 行第 j 列 = ' + texHTML('q_i^\\top k_j') : '权重：每一行 softmax，行和为 1', M, { rows: WORDS, cols: WORDS, selRow: i, selCol: j, click: (a, b) => { sel = [a, b]; render(); }, heat: show === 'scores' ? (v) => v / maxS : (v) => v, cls: 'is-big', digits: show === 'scores' ? 2 : 3, rowSum: show !== 'scores' }),
-        matrix('输出 = 权重 × ' + texHTML('XV') + '：每行是一个词的新表示', R.output, { rows: WORDS, cols: dcols, selRow: i, cls: 'is-o' }));
+        matrix(show === 'scores' ? '分数表：第 i 行第 j 列 = ' + texHTML('q_i^\\top k_j') : '权重：按行做 softmax，每行和为 1', M, { rows: WORDS, cols: WORDS, selRow: i, selCol: j, click: (a, b) => { sel = [a, b]; render(); }, heat: show === 'scores' ? (v) => v / maxS : (v) => v, cls: 'is-big', digits: show === 'scores' ? 2 : 3, rowSum: show !== 'scores' }),
+        matrix('输出 = 权重 × ' + texHTML('XV') + '：每行即为对应词的新表示', R.output, { rows: WORDS, cols: dcols, selRow: i, cls: 'is-o' }));
       const q = R.queries[i], k = R.keys[j];
       note.append(
-        h('div', { html: '第 ' + (i + 1) + ' 行第 ' + (j + 1) + ' 列：' + texHTML('q_{' + (i + 1) + '}^\\top k_{' + (j + 1) + '}') + ' = ' + q.map((x, d) => fmt(x, 2) + '×' + fmt(k[d], 2)).join(' + ') + ' = <b>' + fmt(R.scores[i][j], 2) + '</b>：“' + WORDS[i] + '” 的 query 和 “' + WORDS[j] + '” 的 key 有多像。' }),
-        h('div', '“' + WORDS[i] + '” 这一行 softmax 后，给 “' + WORDS[j] + '” 的权重是 ' + fmt(R.weights[i][j], 3) + '；“' + WORDS[i] + '” 的输出是 5 个 value 按这一行的权重加起来。'),
-        h('div.viz-note', '五个词的分数一次矩阵乘法就全算出来了，不用按顺序一个词一个词地等。数字是编的（课件外），这里 V 取了单位矩阵，所以 value 就是词向量本身。'));
+        h('div', { html: '第 ' + (i + 1) + ' 行第 ' + (j + 1) + ' 列：' + texHTML('q_{' + (i + 1) + '}^\\top k_{' + (j + 1) + '}') + ' = ' + q.map((x, d) => fmt(x, 2) + '×' + fmt(k[d], 2)).join(' + ') + ' = <b>' + fmt(R.scores[i][j], 2) + '</b>：“' + WORDS[i] + '” 的 query 与 “' + WORDS[j] + '” 的 key 有多契合。' }),
+        h('div', '“' + WORDS[i] + '” 所在行做 softmax 后，分给 “' + WORDS[j] + '” 的权重为 ' + fmt(R.weights[i][j], 3) + '；“' + WORDS[i] + '” 的输出由 5 个 value 按该行权重加权求和得到。'),
+        h('div.viz-note', '五个词的全部分数只需一次矩阵乘法即可同时算出，无需按序逐词等待。表中数字为自编示例（课件外），此处取 V 为单位矩阵，因此 value 即为词向量本身。'));
     }
     render();
   }
 
-  C.viz.register('self-attn', { title: '自注意力的 Q、K、V', mount });
+  C.viz.register('self-attn', { title: '自注意力：Q、K、V', mount });
 })(window);

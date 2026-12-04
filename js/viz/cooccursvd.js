@@ -18,7 +18,7 @@
     const table = h('table.cs-table', h('thead', h('tr', h('th', ''), VOCAB.map((w) => h('th', w)))),
       h('tbody', VOCAB.map((w, i) => h('tr', h('th', w), cells[i]))));
     const status = h('p.viz-note'), plot = h('div.cs-plot');
-    const win = segmented([{ value: 1, label: '窗口 1（课件）' }, { value: 2, label: '窗口 2' }], m, (v) => { m = v; reset(); }, '窗口大小');
+    const win = segmented([{ value: 1, label: '窗口 1（课件）' }, { value: 2, label: '窗口 2' }], m, (v) => { m = v; reset(); }, '窗口范围');
     el.append(h('div.viz-row', win, button('扫一个窗口', () => step(1), 'primary'), button('全部数完', () => step(POS.length)), button('重来', reset)),
       h('div.cs-layout', h('div', sentEls, status), h('div.cs-tablewrap', table)), plot);
 
@@ -49,15 +49,15 @@
         toks[t].classList.add('center');
         for (let j = -m; j <= m; j++) if (j && toks[t + j]) toks[t + j].classList.add('ctx');
       }
-      status.textContent = done === 0 ? '还没开始数。' : done < POS.length
-        ? '已经扫过 ' + done + ' / ' + POS.length + ' 个中心词。刚加 1 的格子是高亮的：中心词那一行，邻居那一列。'
-        : m === 1 && sameAsCore() ? '数完了。和上面正文里的表完全一致。' : '数完了。窗口 2 时每个词的邻居更多，表里的非零格也更多。';
+      status.textContent = done === 0 ? '尚未开始计数。' : done < POS.length
+        ? '已扫描 ' + done + ' / ' + POS.length + ' 个中心词。高亮格子表示刚加过 1：行对应中心词，列对应窗口里的邻居。'
+        : m === 1 && sameAsCore() ? '全部计数完成，结果与上方正文中的表格完全相同。' : '全部计数完成。调成窗口 2 后，每个中心词覆盖的邻居增加，矩阵里的非零项也随之变多。';
       drawPlot();
     }
     function sameAsCore() { return JSON.stringify(CO.cooccurrence(SENTS, 1, VOCAB).X) === JSON.stringify(X); }
     function drawPlot() {
       plot.innerHTML = '';
-      if (done < POS.length) { plot.append(h('p.viz-note', '数完以后，这里用 SVD 把每个词（每一行）压到两维画出来。')); return; }
+      if (done < POS.length) { plot.append(h('p.viz-note', '统计结束后，这里会用 SVD 把每个词对应的一行压缩到二维平面上展示。')); return; }
       const { reduced, sigma } = CO.truncatedSVD(X, 2);
       const W = 520, H = 300, P = 36;
       const xs = reduced.map((r) => r[0]), ys = reduced.map((r) => r[1]);
@@ -83,10 +83,10 @@
         reduced.map((r, i) => s('g', s('title', VOCAB[i] + '：(' + r[0].toFixed(3) + ', ' + r[1].toFixed(3) + ')'),
           s('circle', { cx: pts[i][0], cy: pts[i][1], r: 5, class: 'cs-pt' }),
           s('text', { x: labs[i][0], y: labs[i][1], 'text-anchor': labs[i][2], class: 'cs-lab' }, VOCAB[i]))));
-      plot.append(h('div.cs-plot-head', '每一行用 SVD 压成两维（前两个奇异值 ' + sigma.map((v) => v.toFixed(3)).join('、') + '，奇异值是什么见下一节；鼠标停在点上可以看坐标）'), svg);
+      plot.append(h('div.cs-plot-head', '用 SVD 将每一行压缩为二维（前两个奇异值 ' + sigma.map((v) => v.toFixed(3)).join('、') + '，奇异值的含义见下一节；鼠标悬停在点上可查看坐标）'), svg);
     }
     reset();
   }
 
-  C.viz.register('cooccur-svd', { title: '共现矩阵与 SVD', mount });
+  C.viz.register('cooccur-svd', { title: '共现矩阵与 SVD 降维', mount });
 })(window);

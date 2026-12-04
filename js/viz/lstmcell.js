@@ -15,17 +15,17 @@
     const eq = h('div.lc-eq');
     const mk = (label, min, max, val, set) => slider(label, { min, max, step: 0.05, value: val, format: (v) => fmt(v, 2), onInput: (v) => { set(v); render(); } });
     const gates = h('div.lc-sliders',
-      mk('遗忘门 f（记住多少）', 0, 1, f, (v) => { f = v; }),
-      mk('输入门 i（写进多少）', 0, 1, i, (v) => { i = v; }),
-      mk('输出门 o（露出多少）', 0, 1, o, (v) => { o = v; }),
-      mk('候选内容 c̃', -1, 1, cand, (v) => { cand = v; }),
-      mk('旧记忆 c(t−1)', -2, 2, cOld, (v) => { cOld = v; }));
+      mk('遗忘门 f（保留多少）', 0, 1, f, (v) => { f = v; }),
+      mk('输入门 i（写入多少）', 0, 1, i, (v) => { i = v; }),
+      mk('输出门 o（读出多少）', 0, 1, o, (v) => { o = v; }),
+      mk('候选记忆 c̃', -1, 1, cand, (v) => { cand = v; }),
+      mk('原记忆 c(t−1)', -2, 2, cOld, (v) => { cOld = v; }));
     const chart = s('svg', { class: 'viz-svg lc-chart', viewBox: '0 0 820 210', role: 'img', 'aria-label': '记忆能保存多少步' });
     const chartNote = h('div.lc-note');
     const keep = h('div.lc-sliders',
       slider('LSTM 的遗忘门 f', { min: 0.5, max: 1, step: 0.01, value: keepF, format: (v) => fmt(v, 2), onInput: (v) => { keepF = v; renderChart(); } }),
       slider('普通 RNN 的权重 w', { min: 0.5, max: 2.5, step: 0.05, value: w, format: (v) => fmt(v, 2), onInput: (v) => { w = v; renderChart(); } }));
-    el.append(svg, gates, eq, h('h4.vg-h', '一条信息能保存多少步'), h('p.viz-note', '第 1 步写进一条信息（值为 1），之后不再有新输入。LSTM 每一步只乘遗忘门 f；普通 RNN 每一步都要整个重写：h ← tanh(w · h)（只看一个分量、用 tanh 代替 sigmoid，是为了好看的简化，课件外）。'), keep, chart, chartNote);
+    el.append(svg, gates, eq, h('h4.vg-h', '单条信息能留住多少步'), h('p.viz-note', '假设第 1 步存入数值 1，后续不再输入新内容。LSTM 每步只把旧值乘上遗忘门 f；普通 RNN 每步则整体改写为 h ← tanh(w · h)（这里只取单个分量并用 tanh 替代 sigmoid，属于课件外的直观简化）。'), keep, chart, chartNote);
 
     function wire(x1, y1, x2, y2, cls) { return s('line', { x1, y1, x2, y2, class: 'lc-wire ' + (cls || '') }); }
     function node(x, y, label, cls) {
@@ -59,11 +59,11 @@
       svg.append(node(610, 165, '×', 'is-o'), wire(660, 165, 625, 165, 'is-o'), gate(690, 165, 'σ → o', o, 'is-o'));
       svg.append(wire(610, 180, 610, 225, 'is-h'), s('text', { x: 622, y: 222, class: 'lc-name', text: 'h(t)' }), val(660, 222, hNew, 'is-h'));
       // inputs
-      svg.append(s('text', { x: 40, y: 222, class: 'lc-name', text: 'h(t−1)、x(t) → 算出三个门和 c̃' }));
+      svg.append(s('text', { x: 40, y: 222, class: 'lc-name', text: 'h(t−1)、x(t) → 计算三门与 c̃' }));
       clear(eq);
       eq.append(h('div', { html: texHTML('c^{(t)} = \\htmlClass{lc-tf}{f}\\,c^{(t-1)} + \\htmlClass{lc-ti}{i}\\,\\tilde c = ' + fmt(f, 2) + '\\times' + fmt(cOld, 2) + ' + ' + fmt(i, 2) + '\\times' + fmt(cand, 2) + ' = ' + fmt(c, 3)) }),
         h('div', { html: texHTML('h^{(t)} = \\htmlClass{lc-to}{o}\\,\\tanh(c^{(t)}) = ' + fmt(o, 2) + '\\times\\tanh(' + fmt(c, 3) + ') = ' + fmt(hNew, 3)) }),
-        h('div.viz-note', f > 0.95 && i < 0.05 ? '遗忘门开满、输入门关死：记忆原样往下传，这正是 LSTM 能长期保存信息的情形。' : f < 0.05 ? '遗忘门关死：旧记忆被整个擦掉，只剩新写进去的内容。' : '旧记忆按 f 保留一部分，新内容按 i 加进来：两者是相加，不是相乘。'));
+        h('div.viz-note', f > 0.95 && i < 0.05 ? '此时遗忘门全开、输入门关闭：旧记忆几乎原封不动地传递下去，LSTM 借此实现长距离留存。' : f < 0.05 ? '此时遗忘门关闭：旧记忆被彻底清空，单元里只保留刚写入的新内容。' : '旧记忆按比例 f 留下一部分，新候选内容按比例 i 混入；注意二者直接相加，而非相乘。'));
     }
 
     function renderChart() {
@@ -85,16 +85,16 @@
       if (Math.abs(yl - yr) < 15) { const mid = (yl + yr) / 2, up = lstm[N - 1] >= rnn[N - 1]; yl = mid + (up ? -8 : 8); yr = mid + (up ? 8 : -8); }
       chart.append(s('text', { x: x0 + (N - 1) * dx + 10, y: yl, class: 'lc-legend is-lstm', text: 'LSTM：' + fmt(lstm[N - 1], 3) }));
       chart.append(s('text', { x: x0 + (N - 1) * dx + 10, y: yr, class: 'lc-legend is-rnn', text: '普通 RNN：' + fmt(rnn[N - 1], 3) }));
-      chart.append(s('text', { x: x0 - 30, y: 13, class: 'lc-ytitle', text: '这条信息还剩多少（第 1 步写入时为 1）' }));
+      chart.append(s('text', { x: x0 - 30, y: 13, class: 'lc-ytitle', text: '信息剩余量（第 1 步初始为 1）' }));
       clear(chartNote);
-      chartNote.append('第 20 步时，LSTM 还剩 ' + fmt(lstm[N - 1], 3) + '（就是 f 的 19 次方），普通 RNN 剩 ' + fmt(rnn[N - 1], 3) + '。');
-      chartNote.append(keepF === 1 ? '遗忘门是 1 时，记忆一点不少地一直传下去。' : w > 1
-        ? '普通 RNN 的 w 大于 1 时，值不再趋向 0，而是停在一个只由 w 决定的数上：最初写进去的是 1 还是 0.3，最后都停在差不多同一个数，信息的大小被每一步的重写抹掉了（只剩正负号）。图上的数大，不等于它还记得最初写进去的是什么。'
-        : '普通 RNN 每一步都乘 w 再过 tanh，信息很快就被冲淡了。');
-      chartNote.append(' 只沿图中这条记忆直通路径反向传播，并把门值当作固定值时，从 c(20) 传回 c(1) 的导数是 f 的 19 次方。这条路径没有反复乘循环权重矩阵；真实 LSTM 的门还依赖 h(t−1)，完整梯度也包含经过这些支路的贡献，所以不能把 f 的连乘当成完整梯度，也不能保证梯度永远不消失或爆炸。');
+      chartNote.append('走到第 20 步，LSTM 仍留存 ' + fmt(lstm[N - 1], 3) + '（即 f 的 19 次方），普通 RNN 只剩 ' + fmt(rnn[N - 1], 3) + '。');
+      chartNote.append(keepF === 1 ? '当遗忘门等于 1，这条记忆会毫无衰减地向后传递。' : w > 1
+        ? '当普通 RNN 的权重 w 大于 1，数值不会跌向 0，而是收敛到某个仅取决于 w 的稳定值：无论第 1 步写进 1 还是 0.3，最终都会落到几乎相同的数，原本的幅度已在反复改写中丢失（仅剩符号）。曲线数值高，并不代表它记住了最初的输入。'
+        : '普通 RNN 每步先乘 w 再经 tanh 压缩，初始信号迅速衰减。');
+      chartNote.append(' 如果只沿着图里的记忆直通线做反向传播，且把门值视作常数，那么 c(20) 对 c(1) 的偏导恰好是 f 的 19 次方，中间不经过循环权重矩阵的连乘。但真实 LSTM 的各个门还受 h(t−1) 影响，完整梯度必须把这些支路一并算上，因此 f 的连乘并非完整梯度，也不能保证梯度绝不消失或爆炸。');
     }
     render(); renderChart();
   }
 
-  C.viz.register('lstm-cell', { title: 'LSTM 的三个门', mount });
+  C.viz.register('lstm-cell', { title: 'LSTM 单元的三个门', mount });
 })(window);

@@ -66,39 +66,39 @@
     { key: 'bplus', stage: 2, grads: ['x-a', 'br-a'], active: 'a', badge: 'a' },
     { key: 'sum', stage: 3, grads: ['y-br'], active: 'br' },
   ];
-  const STAGES = ['准备', '前向', '反向', '分叉相加'];
-  const BADGES = { a: { text: '分发', dx: 0, dy: -40 }, b: { text: '路由', dx: 0, dy: 44 }, f: { text: '互换', dx: 0, dy: -40 } };
+  const STAGES = ['初始', '前向', '反向', '分支求和'];
+  const BADGES = { a: { text: '复制', dx: 0, dy: -40 }, b: { text: '选路', dx: 0, dy: 44 }, f: { text: '交换', dx: 0, dy: -40 } };
 
   function caption(key, d) {
     const T = numT;
     const winner = d.yWins ? 'y' : 'z';
-    const tie = d.tie ? '（$y$ 和 $z$ 一样大，这里约定梯度给 $y$；这是实现上的约定，课件外。）' : '';
+    const tie = d.tie ? '（$y$ 与 $z$ 相等时，本图约定把梯度分给 $y$；这只是程序约定，原课件未作规定。）' : '';
     switch (key) {
-      case 'start': return ['准备', 'x = ' + T(d.x) + ',\\quad y = ' + T(d.y) + ',\\quad z = ' + T(d.z),
-        '三个输入已经给定。先从左往右做前向：一个节点的输入都有值了，才能算它。'];
-      case 'fa': return ['前向 ①　加法节点', 'a = x + y = ' + T(d.x) + ' + ' + T(d.y, 1) + ' = ' + T(d.a),
-        '把结果 $a$ 存下来，反向时乘法门要用到它。'];
-      case 'fb': return ['前向 ②　max 节点', 'b = \\max(y, z) = \\max(' + T(d.y) + ', ' + T(d.z) + ') = ' + T(d.b),
-        '较大的是 $' + winner + '$。max 节点要记住是谁胜出，反向时要用。' + tie];
-      case 'ff': return ['前向 ③　乘法节点', 'f = a \\cdot b = ' + T(d.a, 1) + ' \\times ' + T(d.b, 1) + ' = ' + T(d.f),
-        '前向结束，每个节点的值都存了下来。现在从右往左做反向。'];
-      case 'bout': return ['反向起点', '\\frac{\\partial f}{\\partial f} = ' + down('1'),
-        '输出对它自己的梯度是 $1$：$f$ 动一点，$f$ 自己当然也动一点。'];
-      case 'bmul': return ['反向 ①　乘法门：互换',
+      case 'start': return ['初始输入', 'x = ' + T(d.x) + ',\\quad y = ' + T(d.y) + ',\\quad z = ' + T(d.z),
+        '三个输入值已给定。先按从左到右的顺序做前向计算：某个节点的全部输入算齐后，再算这个节点。'];
+      case 'fa': return ['前向 ①　计算加法', 'a = x + y = ' + T(d.x) + ' + ' + T(d.y, 1) + ' = ' + T(d.a),
+        '记下前向结果 $a$，等会儿反向经过乘法门时会用到它。'];
+      case 'fb': return ['前向 ②　计算 max', 'b = \\max(y, z) = \\max(' + T(d.y) + ', ' + T(d.z) + ') = ' + T(d.b),
+        '比较后由 $' + winner + '$ 胜出。max 节点会记下胜出的一路，反向传播时要用到。' + tie];
+      case 'ff': return ['前向 ③　计算乘法', 'f = a \\cdot b = ' + T(d.a, 1) + ' \\times ' + T(d.b, 1) + ' = ' + T(d.f),
+        '前向算完了，各节点的中间值都已存好。接下来从右向左做反向传播。'];
+      case 'bout': return ['反向起步', '\\frac{\\partial f}{\\partial f} = ' + down('1'),
+        '输出对自身的梯度恒为 $1$：$f$ 变化多少，$f$ 自己就同步变化多少。'];
+      case 'bmul': return ['反向 ①　乘法门：交换',
         '\\frac{\\partial f}{\\partial a} = ' + up('1') + ' \\times ' + loc('b') + ' = ' + up('1') + ' \\times ' + loc(T(d.b, 1)) + ' = ' + down(T(d.ga)) +
         '\\qquad \\frac{\\partial f}{\\partial b} = ' + up('1') + ' \\times ' + loc('a') + ' = ' + up('1') + ' \\times ' + loc(T(d.a, 1)) + ' = ' + down(T(d.gb)),
-        '乘法门对 $a$ 的局部梯度是另一个输入 $b$ 的值，对 $b$ 的局部梯度是 $a$ 的值：每个输入拿到“上游 × 另一个输入”。'];
+        '经过乘法门时，对 $a$ 的局部导数是另一路输入 $b$，对 $b$ 的局部导数是 $a$；因此每一路分到的都是“上游梯度 × 另一路的前向值”。'];
       case 'bmax': return ['反向 ②　max 门：路由',
         '\\frac{\\partial f}{\\partial y}\\Big|_{\\text{经 max}} = ' + up(T(d.gb)) + ' \\times ' + loc(d.yWins ? '1' : '0') + ' = ' + down(T(d.gyMax)) +
         '\\qquad \\frac{\\partial f}{\\partial z} = ' + up(T(d.gb)) + ' \\times ' + loc(d.yWins ? '0' : '1') + ' = ' + down(T(d.gzMax)),
-        '前向时 $' + winner + '$ 胜出，所以上游梯度全部交给 $' + winner + '$，另一个输入拿到 $0$。' + tie];
+        '前向阶段由 $' + winner + '$ 胜出，因此上游梯度全部传给 $' + winner + '$，另一路只得到 $0$。' + tie];
       case 'bplus': return ['反向 ③　加法门：分发',
         '\\frac{\\partial f}{\\partial x} = ' + up(T(d.ga)) + ' \\times ' + loc('1') + ' = ' + down(T(d.gx)) +
         '\\qquad \\frac{\\partial f}{\\partial y}\\Big|_{\\text{经 +}} = ' + up(T(d.ga)) + ' \\times ' + loc('1') + ' = ' + down(T(d.gyPlus)),
-        '加法门对两个输入的局部梯度都是 $1$，上游梯度原样复制给每个输入。'];
-      default: return ['分叉处相加',
+        '加法门对两路输入的局部导数皆为 $1$，所以上游梯度会原样分发给两边。'];
+      default: return ['两路梯度相加',
         '\\frac{\\partial f}{\\partial y} = \\underbrace{' + T(d.gyPlus) + '}_{\\text{经 +}} + \\underbrace{' + T(d.gyMax, 1) + '}_{\\text{经 max}} = ' + down(T(d.gy)),
-        '$y$ 同时流向加法门和 max 门，两条路的梯度在分叉点相加。三个梯度全部算完：$\\partial f/\\partial x = ' + T(d.gx) +
+        '输入 $y$ 分成了两路，分别进入加法门和 max 门，反向回到分叉处时要把两路梯度加起来。至此三个输入的梯度都算齐了：$\\partial f/\\partial x = ' + T(d.gx) +
         '$，$\\partial f/\\partial y = ' + T(d.gy) + '$，$\\partial f/\\partial z = ' + T(d.gz) + '$。'];
     }
   }
@@ -147,7 +147,7 @@
 
     /* controls and caption */
     const stageBar = h('div.cg-stages', STAGES.map((t) => h('span.cg-stage', t)));
-    const dots = STEPS.map((st, i) => h('button.cg-dot', { type: 'button', 'aria-label': '跳到第 ' + i + ' 步', onclick: () => go(i) }));
+    const dots = STEPS.map((st, i) => h('button.cg-dot', { type: 'button', 'aria-label': '转到第 ' + i + ' 步', onclick: () => go(i) }));
     const counter = h('span.cg-counter');
     const prev = button('◀ 上一步', () => go(step - 1));
     const next = button('下一步 ▶', () => go(step + 1), 'primary');
@@ -156,9 +156,9 @@
       onInput: (v) => { vals[k] = v; d = compute(vals); render(); } }));
 
     el.append(
-      h('div.viz-row', sliders, h('span.viz-note', '拖动可以改输入，梯度会跟着重算')),
+      h('div.viz-row', sliders, h('span.viz-note', '拖动滑块修改输入值，全图梯度会实时重算')),
       stageBar, svg,
-      h('div.cg-legend', h('span.cg-key.val', '前向的值'), h('span.cg-key.grad', '已经算好的梯度'), h('span.cg-key.new', '这一步刚算出的梯度'), h('span.cg-key.rule', '门的规则')),
+      h('div.cg-legend', h('span.cg-key.val', '前向数值'), h('span.cg-key.grad', '已算出的梯度'), h('span.cg-key.new', '本步新算的梯度'), h('span.cg-key.rule', '反向规则')),
       h('div.cg-caption', capTitle, capTex, capText),
       h('div.viz-row.cg-nav', prev, next, h('div.cg-dots', dots), counter));
 
@@ -191,7 +191,7 @@
 
       [...stageBar.children].forEach((c, i) => { c.classList.toggle('is-current', i === cur.stage); c.classList.toggle('is-done', i < cur.stage); });
       dots.forEach((b, i) => { b.classList.toggle('is-current', i === step); b.classList.toggle('is-done', i < step); });
-      counter.textContent = step === 0 ? '准备（共 ' + (STEPS.length - 1) + ' 步）' : '第 ' + step + ' / ' + (STEPS.length - 1) + ' 步';
+      counter.textContent = step === 0 ? '初始（共 ' + (STEPS.length - 1) + ' 步）' : '第 ' + step + ' / ' + (STEPS.length - 1) + ' 步';
       prev.disabled = step === 0;
       next.disabled = step === STEPS.length - 1;
 
@@ -203,5 +203,5 @@
     render();
   }
 
-  C.viz.register('compgraph', { title: '计算图上的反向传播', mount });
+  C.viz.register('compgraph', { title: '计算图反向传播演示', mount });
 })(window);

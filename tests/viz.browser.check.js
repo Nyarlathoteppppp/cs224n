@@ -1,4 +1,4 @@
-/* Browser regression checks for Parts 0–5. Requires playwright-core and a running tools/serve.py.
+/* Browser regression checks for published chapters. Requires playwright-core and a running tools/serve.py.
  * CHROME_PATH selects a local Chrome binary; CS224N_BASE_URL defaults to the preview server. */
 'use strict';
 const assert = require('node:assert/strict');
@@ -14,9 +14,14 @@ const { chromium } = require('playwright-core');
     await page.goto(process.env.CS224N_BASE_URL || 'http://127.0.0.1:8224/');
     await page.evaluate(() => document.fonts.ready);
     const refs = await page.evaluate(() => CS224N.content.chapters
-      .filter((c) => Number(c.part.slice(1)) <= 5)
       .flatMap((c) => c.topics.flatMap((t) => (t.visuals || [])
         .filter((v) => v.type !== 'video').map((v) => ({ chapter: c.id, ...v })))));
+
+    const required = ['bpe', 'pretrain-objectives', 'scaling-law', 'policy-gradient', 'bradley-terry', 'rlhf-kl', 'lora', 'rag'];
+    for (const id of required) {
+      assert.ok(refs.some((r) => r.id === id), id + ' is missing from published chapters');
+      assert.ok(await page.evaluate((id) => CS224N.viz.has(id), id), id + ' has no live implementation');
+    }
 
     async function mount(ref) {
       await page.evaluate((ref) => {
@@ -34,6 +39,7 @@ const { chromium } = require('playwright-core');
       const issues = await page.evaluate(() => {
         const box = document.querySelector('#viz-check'), issues = [];
         if (/NaN|undefined|Infinity|加载失败/.test(box.innerText)) issues.push('invalid visible value');
+        if (box.querySelector('.warn-text')) issues.push('experiment mount failed');
         if (box.querySelector('.katex-error')) issues.push('KaTeX error');
         if (box.scrollWidth > box.clientWidth + 1) issues.push('container overflow');
         for (const svg of box.querySelectorAll('svg')) {
@@ -107,6 +113,82 @@ const { chromium } = require('playwright-core');
         await b.evaluate((b) => b.click());
         await inspect(ref, 'button ' + label + ' ' + n);
       }
+    }
+
+    // Step forwards and backwards, then reset. RAG must cite the selected question's evidence.
+    for (const id of ['bpe', 'rag']) {
+      const ref = refs.find((r) => r.id === id);
+      await mount(ref);
+      const next = page.locator('[data-action=next]'), back = page.locator('[data-action=back]');
+      const reset = page.locator('[data-action=reset]');
+      const questions = id === 'rag' ? [0, 1] : [0];
+      for (const q of questions) {
+        if (id === 'rag') await page.getByRole('radio').nth(q).click();
+        const first = await page.locator('.lesson-panel').innerText();
+        const last = id === 'bpe' ? 6 : 4;
+        for (let n = 1; n <= last; n++) {
+          await next.click(); await inspect(ref, 'forward ' + n);
+        }
+        assert.equal(await next.isDisabled(), true);
+        if (id === 'bpe') assert.deepEqual(await page.locator('.lesson-panel > div:last-child .lesson-token').allTextContents(), ['_pi', 'er']);
+        else assert.ok((await page.locator('.lesson-panel .vg-note').innerText()).includes('[D' + (q + 1) + ']'));
+        for (let n = last; n > 0; n--) {
+          await back.click(); await inspect(ref, 'back ' + n);
+        }
+        assert.equal(await page.locator('.lesson-panel').innerText(), first);
+        await next.click(); await reset.click();
+        assert.equal(await page.locator('.lesson-panel').innerText(), first);
+      }
+      if (id === 'rag') {
+        const copy = await page.evaluate(() => CS224N.content.experimentCopy.rag);
+        const panel = page.locator('.lesson-panel');
+        // Rank by the first vector coordinate for question 0 and the second for question 1.
+        const orders = [[0, 2, 3, 1], [1, 3, 2, 0]];
+        async function changeK(k) {
+          await page.getByRole('slider').evaluate((input, value) => {
+            input.value = value;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          }, k);
+        }
+        async function checkRetrieval(q, k, stage) {
+          const selected = orders[q].slice(0, k);
+          assert.equal(await panel.locator('h4').innerText(), copy.stages[stage]);
+          assert.deepEqual(await panel.locator('tbody strong').allTextContents(), selected.map((i) => '✓ D' + (i + 1)));
+          const prompt = panel.locator('.lesson-block');
+          if (stage >= 3) {
+            const docs = selected.map((i) => '[D' + (i + 1) + '] ' + copy.docs[i]);
+            assert.equal(await prompt.textContent(), docs.join('\n') + '\n\n' + copy.questions[q]);
+          } else assert.equal(await prompt.count(), 0);
+          const answer = panel.locator('.vg-note');
+          if (stage === 4) {
+            const evidence = selected[0];
+            assert.equal(await answer.textContent(), copy.answers[evidence] + ' [D' + (evidence + 1) + ']');
+          } else assert.equal(await answer.count(), 0);
+          await inspect(ref, 'question ' + q + ', K=' + k + ', stage ' + stage);
+        }
+        await page.getByRole('radio').nth(0).click();
+        assert.equal(await panel.locator('h4').innerText(), copy.stages[0]);
+        await changeK(1); await checkRetrieval(0, 1, 2);
+        await next.click();
+        await changeK(3); await checkRetrieval(0, 3, 3);
+        await next.click();
+        await changeK(4); await checkRetrieval(0, 4, 4);
+        await page.getByRole('radio').nth(1).click(); await checkRetrieval(1, 4, 4);
+        await changeK(1); await checkRetrieval(1, 1, 4);
+      }
+    }
+
+    // A chosen token must never appear among its own causal inputs.
+    const objectives = refs.find((r) => r.id === 'pretrain-objectives');
+    await mount(objectives);
+    await page.getByRole('radio').nth(2).click();
+    const sentence = await page.evaluate(() => CS224N.content.experimentCopy['pretrain-objectives'].sentence);
+    for (let i = 0; i < sentence.length; i++) {
+      await page.getByRole('slider').evaluate((s, i) => { s.value = i + 1; s.dispatchEvent(new Event('input')); }, i);
+      const row = page.locator('.lesson-panel .lesson-tokens');
+      assert.deepEqual(await row.nth(0).locator('span').allTextContents(), ['[BOS]', ...sentence.slice(0, i)]);
+      assert.deepEqual(await row.nth(1).locator('span').allTextContents(), [sentence[i]]);
+      await inspect(objectives, 'causal position ' + (i + 1));
     }
 
     // Walk all decoder stages, including the late steps that three button presses do not reach.
@@ -185,8 +267,11 @@ const { chromium } = require('playwright-core');
     // Reload first: fragment navigation alone would retain the temporary test DOM.
     await page.reload();
     const chapters = await page.evaluate(() => CS224N.content.chapters
-      .filter((c) => c.part === 'p4' || c.part === 'p5')
       .map((c) => ({ id: c.id, title: c.title })));
+    const chapterModes = {
+      'c6-2': ['pretrain-objectives', 0], 'c6-3': ['pretrain-objectives', 2],
+      'c7-2': ['bradley-terry', 0], 'c7-3': ['bradley-terry', 1],
+    };
     let chapterChecks = 0;
     for (const width of [800, 1280]) {
       await page.setViewportSize({ width, height: 900 });
@@ -202,6 +287,12 @@ const { chromium } = require('playwright-core');
             .filter((e) => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 2 && !e.closest('.katex-mathml'))
             .map((e) => e.className),
         }));
+        const defaultMode = chapterModes[chapter.id];
+        if (defaultMode) {
+          const [id, index] = defaultMode;
+          const options = page.locator('.visual[data-visual="' + id + '"] [role=radio]');
+          assert.equal(await options.nth(index).getAttribute('aria-checked'), 'true', chapter.id + ' default experiment mode');
+        }
         assert.equal(state.pageWidth, state.width, chapter.id + ' page overflow');
         assert.equal(state.errors, 0, chapter.id + ' formula/loading error');
         assert.deepEqual(state.overflow, [], chapter.id + ' content overflow');

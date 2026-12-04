@@ -626,3 +626,26 @@
 .tb-res { fill: none; stroke: var(--c-teal); stroke-width: 1.4; } .tb-resp { fill: var(--c-teal); }
 .tb-res-label { font: 11px var(--font); fill: var(--c-teal); text-anchor: end; }
 .at-score.is-neg { fill: var(--c-red); opacity: .7; }
+
+/* Offline pretraining and adaptation experiments. All chart axes use the same colour tokens as the course. */
+.lesson-columns { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 28px; }
+.lesson-columns > div { flex: 1 1 180px; min-width: 0; }
+.lesson-columns h4, .lesson-panel h4 { margin: .6rem 0 .25rem; }
+.lesson-tokens { display: inline-flex; flex-wrap: wrap; gap: 3px; vertical-align: middle; }
+.lesson-token { background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font-family: var(--mono); }
+.lesson-token.is-marked { border-color: var(--accent); background: var(--accent-soft); }
+.lesson-word { margin: 4px 0; }
+.lesson-prob { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.lesson-track { display: inline-block; width: clamp(42px, 8vw, 90px); height: 6px; border-radius: 3px; overflow: hidden; background: var(--surface-3); }
+.lesson-distributions { width: 100%; table-layout: fixed; }
+.lesson-distributions th:first-child { width: 18%; }
+.lesson-distributions th:nth-child(2) { width: 12%; }
+.lesson-distributions .lesson-prob { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 4.6ch; gap: 7px; text-align: right; }
+.lesson-distributions .lesson-track { width: 100%; }
+.lesson-distributions .lesson-prob.is-reference .lesson-track > span { background: var(--c-blue); }
+.lesson-track > span { display: block; height: 100%; background: var(--c-green); }
+.lesson-block { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; margin: .5rem 0; white-space: pre-line; }
+.lesson-docs { margin: .4rem 0; padding-left: 1.55rem; }
+.lesson-docs li { margin: .35rem 0; }
+.lesson-bpe-table { max-height: 19rem; overflow-y: auto; }
+.lesson-bpe-table th { position: sticky; top: 0; background: var(--surface); }

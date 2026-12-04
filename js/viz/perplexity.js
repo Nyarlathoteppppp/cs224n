@@ -18,7 +18,7 @@
     const free = h('div.pp-sliders', sliders), uni = h('div.pp-sliders', sk);
     el.append(
       h('div.viz-row', segmented([{ value: 'free', label: '自己拖概率' }, { value: 'uniform', label: '在 k 个词里均匀乱猜' }], mode, (v) => { mode = v; render(); }, '模式')),
-      h('p.viz-note', '句子 “<s> my favorite season is …”。每一步，模型给真实的下一个词多少概率？'),
+      h('p.viz-note', '看句子 “<s> my favorite season is …”：模型每一步给真实下一个词分配多大概率？'),
       free, uni, table, sum, die);
 
     function render() {
@@ -26,7 +26,7 @@
       uni.style.display = mode === 'uniform' ? '' : 'none';
       const ps = mode === 'free' ? probs : WORDS.map(() => 1 / k);
       clear(table);
-      table.append(h('tr', h('th', '真实的下一个词'), h('th', '模型给的概率 P'), h('th', '倒数 1/P'), h('th', { html: '−ln P' })));
+      table.append(h('tr', h('th', '真实下一个词'), h('th', '模型概率 P'), h('th', '倒数 1/P'), h('th', { html: '−ln P' })));
       ps.forEach((p, i) => table.append(h('tr', h('td', WORDS[i]), h('td', fmt(p, 3)), h('td', fmt(1 / p, 2)), h('td', fmt(-Math.log(p), 3)))));
       const J = ps.reduce((s, p) => s - Math.log(p), 0) / ps.length, ppl = P.perplexity(ps);
       const prod = ps.reduce((s, p) => s / p, 1);
@@ -35,10 +35,10 @@
       clear(sum);
       sum.append(
         h('div', { html: '平均交叉熵 ' + texHTML('J = \\tfrac{1}{4}\\sum_t (-\\ln P_t) = ' + fmt(J, 3)) }),
-        h('div', { html: '困惑度 ' + texHTML('e^{J} = ' + fmt(ppl, 3)) + '，也等于 ' + texHTML('\\big(\\prod_t 1/P_t\\big)^{1/4} = (' + bigTex(prod) + ')^{1/4} = ' + fmt(ppl, 3)) }),
+        h('div', { html: '困惑度 ' + texHTML('e^{J} = ' + fmt(ppl, 3)) + '，等价于 ' + texHTML('\\big(\\prod_t 1/P_t\\big)^{1/4} = (' + bigTex(prod) + ')^{1/4} = ' + fmt(ppl, 3)) }),
       );
       clear(die);
-      die.append(h('span.pp-die-icon', '🎲'), h('span', '平均来说，模型每一步就像在 ', h('b', fmt(ppl, 1)), ' 个面的骰子里挑一个面' + (mode === 'uniform' ? '：在 ' + k + ' 个词里均匀乱猜，困惑度正好是 ' + k + '。' : '。概率给得越高，骰子的面越少，困惑度越低。')));
+      die.append(h('span.pp-die-icon', '🎲'), h('span', '平均每一步，模型相当于在 ', h('b', fmt(ppl, 1)), ' 个面的骰子里选出一面' + (mode === 'uniform' ? '：在 ' + k + ' 个词里等概率盲猜，困惑度恰好等于 ' + k + '。' : '。给出的概率越大，骰子面数就越少，困惑度也越低。')));
     }
     render();
   }

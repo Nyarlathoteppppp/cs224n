@@ -10,7 +10,6 @@
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .badge { display: inline-block; font-size: .74rem; font-weight: 700; letter-spacing: .03em; color: var(--accent); background: var(--accent-soft); padding: 2px 9px; border-radius: 999px; }
 .badge.ext { color: var(--c-purple); background: color-mix(in srgb, var(--c-purple) 12%, transparent); }
-.badge.hw { color: var(--c-orange); background: color-mix(in srgb, var(--c-orange) 12%, transparent); }
 
 /* ---------- chapter header ---------- */
 .ch-header { margin-bottom: 18px; }
@@ -32,6 +31,11 @@
 .prereq li { display: flex; gap: 8px; align-items: baseline; }
 .prereq-where { margin-left: auto; white-space: nowrap; font-size: .85rem; }
 .prereq-here { color: var(--c-teal); }
+@media (max-width: 640px) {
+  .prereq ul { gap: 8px; }
+  .prereq li { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; overflow-wrap: anywhere; }
+  .prereq-where { margin-left: 0; white-space: normal; }
+}
 
 /* flow bar: the chapter's questions in order, sticky while reading */
 .flowbar {
@@ -123,6 +127,7 @@ pre.code code { background: none; padding: 0; font-size: 1em; }
 .callout-history, .ch-background { border: 1px solid var(--border); border-left: 4px solid var(--c-gray); background: var(--surface-2); font-size: .94rem; color: var(--text-2); }
 .callout-story, .topic-story { border: 1px dashed color-mix(in srgb, var(--c-amber) 60%, var(--border)); background: color-mix(in srgb, var(--c-amber) 5%, var(--surface)); font-size: .94rem; color: var(--text-2); }
 .ch-background, .topic-story { border-radius: var(--radius); padding: 10px 16px; margin: 12px 0; }
+.ch-background { overflow-wrap: anywhere; }
 .ch-background > :last-child, .topic-story > :last-child { margin-bottom: 0; }
 .ch-background-label, .topic-story-label { display: block; font-size: .76rem; font-weight: 700; letter-spacing: .04em; margin-bottom: 2px; }
 .ch-background-label { color: var(--muted); }

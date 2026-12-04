@@ -13,7 +13,7 @@
     const words = TOKENS.map((w, i) => h('button.sg-word', { type: 'button', onclick: () => { center = i; render(); } }, h('span.sg-text', w), h('span.sg-tag')));
     const pairs = h('div.sg-pairs'), total = h('p.viz-note');
     const sm = slider('窗口大小 m', { min: 1, max: 4, step: 1, value: m, format: String, onInput: (v) => { m = v; render(); } });
-    el.append(h('div.viz-row', sm, h('span.viz-note', '点任意一个词，把它设成中心词')), h('div.sg-sentence', words), pairs, total);
+    el.append(h('div.viz-row', sm, h('span.viz-note', '点击任一词，将其设为中心词')), h('div.sg-sentence', words), pairs, total);
 
     function render() {
       words.forEach((b, i) => {
@@ -28,10 +28,10 @@
         h('span.sg-c', p.center), h('span.sg-arrow', '→'), h('span.sg-o', p.outside),
         h('span.sg-p', { html: texHTML('P(w_{t' + (p.offset > 0 ? '+' : '') + p.offset + '}\\mid w_t) = P(\\text{' + p.outside + '}\\mid\\text{' + p.center + '})') }))));
       const all = W2V.windowPairs(TOKENS, m).length;
-      total.textContent = '中心词 “' + TOKENS[center] + '” 产生 ' + mine.length + ' 个样本。这段 ' + TOKENS.length + ' 个词的文字，窗口为 ' + m + ' 时一共产生 ' + all + ' 个样本；两端的词凑不满窗口，样本少一些。';
+      total.textContent = '以 “' + TOKENS[center] + '” 为中心词可配出 ' + mine.length + ' 组样本。整段共 ' + TOKENS.length + ' 个词，窗口取 ' + m + ' 时总计得到 ' + all + ' 组样本；句首句尾的词一侧不够宽，配出的样本更少。';
     }
     render();
   }
 
-  C.viz.register('skipgram-window', { title: 'word2vec 的训练样本', mount });
+  C.viz.register('skipgram-window', { title: '生成 word2vec 训练样本', mount });
 })(window);

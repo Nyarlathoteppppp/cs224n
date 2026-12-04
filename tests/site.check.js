@@ -178,6 +178,18 @@ content.chapters.filter((c) => !c.stub).forEach((c) => {
 });
 forward.forEach((f) => warn('先用后讲', f));
 
+/* ---------- glossary and its chapter links ---------- */
+const glossaryTerms = new Set();
+for (const entry of content.glossary) {
+  const where = 'glossary.' + (entry.zh || '(missing term)');
+  for (const key of ['zh', 'en', 'def']) if (!entry[key]) bad(where, 'missing ' + key);
+  if (glossaryTerms.has(entry.zh)) bad(where, 'duplicate term');
+  glossaryTerms.add(entry.zh);
+  if (!ids.has(entry.ch)) bad(where, 'unknown chapter ' + entry.ch);
+  checkMath(where, entry.def);
+  if (entry.sym) checkMath(where + '.sym', '$' + entry.sym + '$');
+}
+
 /* ---------- visual specs ---------- */
 Object.entries(content.visuals).forEach(([id, s]) => {
   ['title', 'question', 'what', 'data'].forEach((k) => { if (!s[k]) bad('visuals.' + id, 'missing ' + k); });

@@ -33,7 +33,7 @@
   function mount(el) {
     let mode = 'beta', beta = 0.5, scale = 1, gLen = 12, thr = 5;
     const W = 760, H = 250, base = 200, x0 = 70, step = 54;
-    const legend = h('div.vg-legend', h('span.vg-key'), '普通　', h('span.vg-key.is-tiny'), '小于 0.001：几乎收不到梯度　', h('span.vg-key.is-huge'), '大于 1000：梯度爆炸');
+    const legend = h('div.vg-legend', h('span.vg-key'), '适中　', h('span.vg-key.is-tiny'), '低于 0.001：梯度近乎为零　', h('span.vg-key.is-huge'), '超过 1000：发生梯度爆炸');
     const svg = s('svg', { class: 'viz-svg vg-svg', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': '梯度往回传时每一步的大小' });
     const note = h('div.vg-note');
     const sb = slider('每一步乘的系数 β', { min: 0.3, max: 1.6, step: 0.05, value: beta, format: (v) => fmt(v, 2), onInput: (v) => { beta = v; render(); } });
@@ -78,19 +78,19 @@
         svg.append(s('text', { x: x + (step - 16) / 2, y: base + 18, class: 'vg-step', text: 'h(' + (k + 1) + ')' }));
         svg.append(s('text', { x: x + (step - 16) / 2, y: Math.max(14, top - 6), class: 'vg-val', text: sci(v) }));
       });
-      svg.append(s('text', { x: W - 20, y: base + 36, class: 'vg-axis', text: '← 梯度从最后一步的损失往回传' }));
-      svg.append(s('text', { x: 6, y: 13, class: 'vg-axis', style: 'text-anchor:start', text: '梯度大小（最后一步 = 1；纵轴是对数刻度，每一格差 100 倍）' }));
+      svg.append(s('text', { x: W - 20, y: base + 36, class: 'vg-axis', text: '← 梯度从末步损失往回传' }));
+      svg.append(s('text', { x: 6, y: 13, class: 'vg-axis', style: 'text-anchor:start', text: '梯度大小（末步 = 1；纵轴为对数刻度，每格差 100 倍）' }));
       clear(note);
       const first = vals[0];
       if (mode === 'beta') {
-        note.append('从 h(' + T + ') 传回 h(1)，乘了 ' + (T - 1) + ' 次 β：β¹¹ = ' + sci(first) + '。');
-        note.append(beta < 1 ? '每一步都小于 1，越往前越小：远处的词几乎收不到来自这个损失的梯度（梯度消失）。' : beta > 1 ? '每一步都大于 1，越往前越大（梯度爆炸）。' : '恰好是 1 时不增不减，但真实网络里很难一直这样。');
+        note.append('梯度自 h(' + T + ') 回传至 h(1)，共连乘 ' + (T - 1) + ' 次 β，即 β¹¹ = ' + sci(first) + '。');
+        note.append(beta < 1 ? '系数小于 1 时连乘会迅速变小，靠前的词几乎收不到该损失的梯度，这就是梯度消失。' : beta > 1 ? '系数大于 1 时连乘会越放越大，即发生梯度爆炸。' : '系数正好等于 1 时幅值保持不变，但实际网络里很难长期维持在这一点。');
       } else if (mode === 'rnn') {
-        note.append('这是一个 4 维隐状态、sigmoid 激活的小 RNN 实际算出来的 ‖∂J/∂h(k)‖（以最后一步为 1，参数是随机设的，课件外）。传回 h(1) 时是最后一步的 ' + sci(first) + ' 倍。');
-        note.append('这组随机参数下，放大 W_h 会同时改变隐状态；sigmoid 可能进入两端平坦的区域，斜率更小。因此，单看 W_h 变大不能断言梯度一定变大，也不能从这一次实验推出 sigmoid RNN 不会梯度爆炸。切到“保持在 sigmoid 中央”可看反例。');
+        note.append('这里用随机参数搭了一个 4 维隐状态、sigmoid 激活的小型 RNN（课件外），实测各步 ‖∂J/∂h(k)‖（已按末步归为 1）。回传到 h(1) 时变为末步的 ' + sci(first) + ' 倍。');
+        note.append('在这组随机参数下，调大 W_h 会顺带改变每步隐状态，可能把 sigmoid 推向两端几乎平缓的区间、反而拉低斜率。所以单凭 W_h 增大不能断定梯度必增，也不能仅靠这一组实验就以为 sigmoid RNN 不会爆炸；可切到“保持在 sigmoid 中央”看反例。');
       } else {
-        note.append('这里特意设一个 1 维 RNN（课件外）：h(t) = sigmoid(4s·h(t−1) − 2s)，初始 h(0) = 0.5，s 是上面滑块的倍数。每一步括号里都是 0，所以隐状态一直是 0.5；sigmoid 在这里的斜率是 0.25。');
-        note.append('相邻两步的导数 = 4s × 0.25 = s，因此传回 h(1) 的梯度是最后一步的 s¹¹ = ' + sci(first) + ' 倍。s < 1 时消失，s = 1 时不变，s > 1 时爆炸。隐状态始终有限，梯度仍能爆炸；这个刻意构造的例子只用来说明“可能发生”，不代表一般训练轨迹。');
+        note.append('这里构造了一个 1 维 RNN（课件外）：h(t) = sigmoid(4s·h(t−1) − 2s)，初值 h(0) = 0.5，其中 s 取自上方滑块倍数。每步括号内恰好等于 0，隐状态便始终停在 0.5，sigmoid 此处的导数恒为 0.25。');
+        note.append('相邻两步的导数正好为 4s × 0.25 = s，回传到 h(1) 的梯度就是末步的 s¹¹ = ' + sci(first) + ' 倍：s < 1 时衰减消失，s = 1 时维持不变，s > 1 时持续放大至爆炸。可见隐状态有界并不妨碍梯度爆炸；但这个特意设计的例子仅证明“可能发生”，不代表常规训练过程。');
       }
     }
 
@@ -111,8 +111,8 @@
       clipSvg.append(s('circle', { cx, cy, r: 3, class: 'vg-origin' }));
       clear(clipNote);
       clipNote.append(r.clipped
-        ? h('span', 'g = [' + fmt(g[0], 2) + ', ' + fmt(g[1], 2) + ']，‖g‖ = ' + fmt(r.norm, 1) + ' ≥ 阈值 ' + thr + '：把它乘上 ' + thr + ' / ' + fmt(r.norm, 1) + ' = ' + fmt(thr / r.norm, 3) + '，方向不变，长度缩成 ' + thr + '（绿色）：[' + fmt(r.grad[0], 2) + ', ' + fmt(r.grad[1], 2) + ']。这一步照样往同一个方向走，只是步子小多了。')
-        : h('span', '‖g‖ = ' + fmt(r.norm, 1) + ' 小于阈值 ' + thr + '：不用动它。'));
+        ? h('span', 'g = [' + fmt(g[0], 2) + ', ' + fmt(g[1], 2) + ']，‖g‖ = ' + fmt(r.norm, 1) + ' ≥ 阈值 ' + thr + '：将其乘以 ' + thr + ' / ' + fmt(r.norm, 1) + ' = ' + fmt(thr / r.norm, 3) + '，保持方向不变，把长度压回 ' + thr + '（绿色）：[' + fmt(r.grad[0], 2) + ', ' + fmt(r.grad[1], 2) + ']。更新方向没变，只是这一步迈出的幅度收小了。')
+        : h('span', '‖g‖ = ' + fmt(r.norm, 1) + ' 低于阈值 ' + thr + '：保持原梯度不变。'));
     }
     render(); renderClip();
   }

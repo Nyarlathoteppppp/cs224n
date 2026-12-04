@@ -48,7 +48,7 @@
 
   function mount(el) {
     let key = 'sigmoid', z = 2;
-    const left = panel('函数 f(z)'), right = panel('导数 f′(z)：斜率');
+    const left = panel('输出 f(z)'), right = panel('斜率：导数 f′(z)');
     const read = h('p.ac-read');
     const pick = segmented(Object.entries(FNS).map(([k, v]) => ({ value: k, label: v.label })), key, (v) => { key = v; render(); }, '激活函数');
     const sz = slider('z', { min: -4, max: 4, step: 0.05, value: z, format: (v) => v.toFixed(2).replace('-', '−'), onInput: (v) => { z = v; render(); } });
@@ -60,15 +60,15 @@
       const at0 = Math.abs(z) < 1e-9, kinked = key === 'relu' || key === 'leaky' || key === 'step';
       const slope = at0 && kinked ? '—' : f2(F.df(z));
       let note = '';
-      if (key === 'step') note = '。除门槛 z = 0 处斜率没有定义外，其他地方斜率都是 0：梯度下降不知道往哪边走。图上的空心圆表示这一端点不取值。';
-      else if (key === 'relu' && at0) note = '。这一点左右两边的斜率不同（左边 0，右边 1），斜率没有定义；程序里按惯例取 0（课件外）。';
-      else if (key === 'relu' && z < 0) note = '。斜率正好是 0：这一侧是“死区”，梯度传到这里就断了。';
-      else if (key === 'leaky' && at0) note = '。这一点左右两边的斜率不同（左边 0.1，右边 1），斜率没有定义。';
-      else if (Math.abs(F.df(z)) < 0.02) note = '。这里几乎是平的，梯度传到这里几乎就没了。';
-      read.innerHTML = F.label + '：f(' + z.toFixed(2).replace('-', '−') + ') = <b>' + f2(F.f(z)) + '</b>，斜率 f′ = <b>' + slope + '</b>' + note;
+      if (key === 'step') note = '。除跳变点 z = 0 处斜率无定义外，其余各处斜率全为 0，梯度下降找不到更新方向；空心圆表示该端点不取值。';
+      else if (key === 'relu' && at0) note = '。此处左斜率为 0、右斜率为 1，左右不等，数学上无导数；代码里常按约定取 0（课件外）。';
+      else if (key === 'relu' && z < 0) note = '。此处斜率恒为 0，落进这片“死区”后，反向传回的梯度会直接归零。';
+      else if (key === 'leaky' && at0) note = '。此处左侧斜率为 0.1、右侧为 1，两边不等，数学上导数无定义。';
+      else if (Math.abs(F.df(z)) < 0.02) note = '。曲线在这里趋近水平，梯度传经此处会被缩得极小。';
+      read.innerHTML = F.label + '：f(' + z.toFixed(2).replace('-', '−') + ') = <b>' + f2(F.f(z)) + '</b>，切线斜率 f′ = <b>' + slope + '</b>' + note;
     }
     render();
   }
 
-  C.viz.register('activations', { title: '激活函数一览', mount });
+  C.viz.register('activations', { title: '常见激活函数对照', mount });
 })(window);

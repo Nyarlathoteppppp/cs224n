@@ -46,7 +46,7 @@
     const read = h('div.sd-read');
     const sx = slider('x', { min: -2, max: 4.5, step: 0.1, value: x, format: (v) => fmt(v, 1), onInput: (v) => { x = v; render(); } });
     el.append(h('div.viz-row', sx, button('x = 1', () => { x = 1; sx.set(1); render(); }), button('x = 4', () => { x = 4; sx.set(4); render(); })), svg, read,
-      h('p.viz-note', '注意两条轴的刻度不同：横轴一格是 1，纵轴一格是 25。所以图上的陡峭程度只能互相比较（x = 4 处比 x = 1 处陡得多），不能直接读成斜率；斜率看下面的数。'));
+      h('p.viz-note', '留意两轴刻度不等：横轴每格为 1，纵轴每格为 25。图中倾斜度只能彼此对照（x = 4 处远比 x = 1 处陡），不可直接当斜率看，具体斜率请读下方数值。'));
     function render() {
       const y = f(x), m = df(x), span = 1.2;
       tangent.setAttribute('x1', X(x - span)); tangent.setAttribute('y1', Y(y - m * span));
@@ -57,10 +57,10 @@
       rise.setAttribute('d', 'M' + X(x) + ',' + Y(y) + ' H' + X(x + run) + ' V' + Y(y + m * run));
       // the caption sits in the empty top-left corner: next to the triangle it would run off the right edge at x = 4
       riseText.setAttribute('x', X(-2.1)); riseText.setAttribute('y', P.t + 14);
-      riseText.textContent = '切线上的小三角：右移 0.5，升高 ' + fmt(m * run, 2);
+      riseText.textContent = '切线小三角：向右 0.5，上升 ' + fmt(m * run, 2);
       const xs = x < 0 ? '(' + fmt(x, 1) + ')' : fmt(x, 1);
-      read.innerHTML = '斜率 <b>f′(' + fmt(x, 1) + ') = 3 × ' + xs + '² = ' + fmt(m, 2) + '</b>。输入增加 0.01，输出大约增加 ' +
-        fmt(m, 2) + ' × 0.01 = <b>' + fmt(m * 0.01, 4) + '</b>（实际是 ' + fmt(f(x + 0.01) - y, 4) + '）。';
+      read.innerHTML = '切线斜率 <b>f′(' + fmt(x, 1) + ') = 3 × ' + xs + '² = ' + fmt(m, 2) + '</b>。输入多出 0.01 时，输出约增 ' +
+        fmt(m, 2) + ' × 0.01 = <b>' + fmt(m * 0.01, 4) + '</b>（精确值为 ' + fmt(f(x + 0.01) - y, 4) + '）。';
     }
     render();
   }
@@ -96,7 +96,7 @@
       s('line', { x1: R.l, y1: RR.Y(0), x2: W - R.r, y2: RR.Y(0), class: 'sd-axis faint' }),
       s('line', { x1: RR.X(0), y1: R.t, x2: RR.X(0), y2: H - R.b, class: 'sd-axis faint' }),
       s('g', { 'clip-path': 'url(#' + clipR + ')' }, ellipses, g2),
-      s('text', { x: W - R.r - 4, y: H - 8, class: 'sd-curve-label', 'text-anchor': 'end' }, 'f(x, y) = x² + 2y² 的等高线'));
+      s('text', { x: W - R.r - 4, y: H - 8, class: 'sd-curve-label', 'text-anchor': 'end' }, '等高线：f(x, y) = x² + 2y²'));
 
     const read1 = h('div.sd-read'), read2 = h('div.sd-read');
     const sa = slider('学习率 α', { min: 0.02, max: 1.2, step: 0.01, value: alpha, format: (v) => v.toFixed(2), onInput: (v) => { alpha = v; reset(); } });
@@ -127,23 +127,23 @@
         g2.append(s('circle', { cx: RR.X(p[0]), cy: RR.Y(p[1]), r: i === path2.length - 1 ? 6 : 3.5, class: 'sd-pt' + (i === path2.length - 1 ? ' cur' : '') }));
       });
       const t = path1[path1.length - 1], p = path2[path2.length - 1];
-      const verdict = (k) => (Math.abs(k) < 1e-9 ? '一步就到谷底（这只碗正好如此）' : Math.abs(Math.abs(k) - 1) < 1e-9 ? (k < 0 ? '在谷底两边来回跳，永远到不了' : '原地不动')
-        : Math.abs(k) > 1 ? '发散：每步都跨过谷底，而且越跳越远'
-        : k < -0.8 ? '来回跳着，慢慢靠近谷底' : k < 0 ? '跨过谷底再跳回来，但在靠近'
-        : k >= 0.9 ? '每步只挪一点，走得很慢' : '稳稳地靠近谷底');
+      const verdict = (k) => (Math.abs(k) < 1e-9 ? '一步直达谷底（仅对这只碗恰好成立）' : Math.abs(Math.abs(k) - 1) < 1e-9 ? (k < 0 ? '在谷底两侧来回弹跳，永远落不到底' : '停在原地')
+        : Math.abs(k) > 1 ? '发散：每走一步都越过最低点，且越弹越远'
+        : k < -0.8 ? '左右反复跨跳，缓慢逼近最低点' : k < 0 ? '先越过谷底再折回，整体在靠近'
+        : k >= 0.9 ? '每步只挪动一点点，逼近很慢' : '平稳地滑向最低点');
       const k1 = 1 - 2 * alpha;   // θ ← (1 − 2α) θ
-      const STOP = '<br><span class="sd-stop">数已经大到画不下，不再往下走。</span>';
+      const STOP = '<br><span class="sd-stop">数值已大到画布装不下，不再继续前进。</span>';
       read1.innerHTML = '第 ' + (path1.length - 1) + ' 步：θ = <b>' + big(t, 3) + '</b>，J = ' + big(t * t, 3) + (stop1 ? STOP : '') +
-        '<br>每步 θ 乘以 1 − 2α = ' + fmt(k1, 2) + '：' + verdict(k1);
+        '<br>每步 θ 会乘上 1 − 2α = ' + fmt(k1, 2) + '：' + verdict(k1);
       const kx = 1 - 2 * alpha, ky = 1 - 4 * alpha;   // x ← (1 − 2α) x,  y ← (1 − 4α) y
       read2.innerHTML = '第 ' + (path2.length - 1) + ' 步：(x, y) = <b>(' + big(p[0], 3) + ', ' + big(p[1], 3) + ')</b>' + (stop2 ? STOP : '') +
-        '<br>x 方向每步乘 ' + fmt(kx, 2) + '，y 方向（更陡）每步乘 ' + fmt(ky, 2) + '：y 方向' + verdict(ky);
+        '<br>x 轴每步乘上 ' + fmt(kx, 2) + '，坡度更陡的 y 轴每步乘上 ' + fmt(ky, 2) + '；y 轴' + verdict(ky);
     }
     render();
   }
 
   C.viz.register('slope-descent', {
-    title: '斜率与梯度下降',
+    title: '切线斜率与梯度下降',
     mount(el, props) { return (props && props.mode === 'descent' ? mountDescent : mountSlope)(el); },
   });
 })(window);
