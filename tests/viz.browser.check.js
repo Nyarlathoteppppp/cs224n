@@ -471,6 +471,38 @@ const { chromium } = require('playwright-core');
       links.every((link) => link.getBoundingClientRect().right <= innerWidth + 1)));
     await page.setViewportSize({ width: 1000, height: 900 });
 
+    // Follow a formula back to its topic. The same address must work on a fresh load.
+    const formulaLink = page.locator('.fs-link').first();
+    const target = await formulaLink.getAttribute('href');
+    await formulaLink.click();
+    assert.equal(new URL(page.url()).hash, target);
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector('#crumb-sec')?.textContent.includes('向量与点积'));
+    const card = page.locator('.quiz-card').first();
+    const number = card.locator('.quiz-number');
+    const submit = card.locator('button.primary');
+    await number.fill('4/2');
+    await submit.click();
+    assert.equal(await card.locator('.quiz-verdict').count(), 0);
+    assert.equal(await card.locator('.warn-text').count(), 1);
+    assert.equal(await page.evaluate(() => CS224N.quiz.results('c0-1')[0]), undefined);
+    await number.fill('  +.4e1  ');
+    await submit.click();
+    assert.equal(await card.locator('.quiz-feedback.ok').count(), 1);
+    await number.fill('4oops');
+    await submit.click();
+    assert.equal(await card.locator('.quiz-feedback.ok').count(), 0);
+    assert.equal(await page.evaluate(() => CS224N.quiz.results('c0-1')[0].correct), true);
+    // A chapter section jump preserves the calculation currently being typed.
+    await page.locator('.flowbar [data-flow=end-quiz]').click();
+    assert.equal(await number.inputValue(), '4oops');
+    await page.locator('.note-area').fill('刚写好的点积笔记');
+    await page.reload();
+    assert.equal(await page.locator('.note-area').inputValue(), '刚写好的点积笔记');
+    await page.locator('#toc-search').fill('13.5');
+    assert.equal(await page.locator('#toc-results a').first().getAttribute('href'), '#/c/c13-5');
+    await page.locator('#toc-search').fill('');
+
     // Reload first: fragment navigation alone would retain the temporary test DOM.
     await page.reload();
     const chapters = await page.evaluate(() => CS224N.content.chapters

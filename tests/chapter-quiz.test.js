@@ -39,7 +39,7 @@ module.exports = function chapterQuizTests(test) {
   load('course.js');
   const chapters = new Map();
   for (const file of fs.readdirSync(path.join(base, 'chapters'))) {
-    if (/^(?:c5-5|c7-2|c8-1|c9-[23]|c1[0-3]-\d+|appendix-a)\.js$/.test(file)) load('chapters/' + file);
+    if (/^(?:c5-5|c6-3|c7-[24]|c8-1|c9-[23]|c1[0-3]-\d+|appendix-a)\.js$/.test(file)) load('chapters/' + file);
   }
   for (const chapter of context.window.CS224N.content.chapters) chapters.set(chapter.id, chapter);
 
@@ -70,6 +70,26 @@ module.exports = function chapterQuizTests(test) {
     const rows = topic.intuition.split('\n').filter((s) => /^\| (?:seq2seq|Transformer)/.test(s));
     const results = rows.map((row) => row.split('|').slice(2, -1).map((s) => Number(s.trim().replace(/,/g, ''))));
     assert.deepEqual(results, [[500, 5.05, 12.7], [500, 2.47, 34.2], [4000, 2.22, 33.6], [7500, 1.90, 38.8]]);
+  });
+  test('6.3 reports the three GPT-3 SuperGLUE development scores from Table H.1', () => {
+    const text = chapters.get('c6-3').topics.find((t) => t.id === 'gpt3-and-in-context-learning').example;
+    const rows = [...text.matchAll(/^- \$K = (0|1|32)\$[^\n]*?\*\*(\d+\.\d+)\*\*/gm)];
+    assert.deepEqual(rows.map(([, k, score]) => [+k, +score]), [[0, 58.2], [1, 68.9], [32, 73.2]]);
+  });
+  test('7.4 separates five matched DPO/PPO comparisons from the reward-model size ablation', () => {
+    const text = chapters.get('c7-4').topics.find((t) => t.id === 'ppo-vs-dpo-controlled-study').example;
+    const pairs = [...text.matchAll(/([\w-]+) \$(\d+\.\d+) → (\d+\.\d+)\$/g)];
+    const gaps = pairs.map(([, dataset, dpo, ppo]) => [dataset, +(ppo - dpo).toFixed(1)]);
+    assert.deepEqual(gaps, [['StackExchange', 0.6], ['ChatArena', 1.2], ['HH-RLHF', 0.1], ['Nectar', 0.3], ['UltraFeedback', 1.2]]);
+    const mean = gaps.reduce((sum, [, gap]) => sum + gap, 0) / gaps.length;
+    assert.ok(text.includes('= ' + mean.toFixed(2) + '$'));
+    const [small, large, change] = captures(text, /综合分从 \$([\d.]+)\$ 升到 \$([\d.]+)\$，提高 \$([\d.]+)\$/);
+    assert.deepEqual([+small, +large, +change], [62.2, 62.8, +(large - small).toFixed(1)]);
+  });
+  test('7.4 RewardBench reference ablation includes models with opposite score changes', () => {
+    const text = chapters.get('c7-4').topics.find((t) => t.id === 'rewardbench-and-implicit-reward').example;
+    assert.match(text, /Mixtral-8x7B-Instruct 从 \$82\.2\$ 降至 \$64\.2\$/);
+    assert.match(text, /Qwen1\.5-1\.8B-Chat 从 \$58\.8\$ 升至 \$60\.7\$/);
   });
   test('7.2 importance weighting reproduces the new probabilities before PPO clipping', () => {
     const text = plain(chapters.get('c7-2').topics.find((t) => t.id === 'c7-2-t3').intuition);
@@ -103,6 +123,30 @@ module.exports = function chapterQuizTests(test) {
     const explanation = plain(q.explain);
     assert.ok(explanation.includes('2L_pL_q=' + 2 * causalPairs));
     assert.ok(explanation.includes('L_pL_q=' + causalPairs));
+  });
+
+  test('10.1 format comparisons report attainable counts on the same 20 items', () => {
+    const text = plain(chapters.get('c10-1').topics.at(-1).example);
+    const [oldHits, oldSize, oldPct, newHits, newSize, newPct] =
+      captures(text, /原题答对(\d+)\/(\d+)（(\d+)%），改写后答对(\d+)\/(\d+)（(\d+)%）/).map(Number);
+    assert.equal(oldSize, newSize);
+    assert.equal(oldHits / oldSize * 100, oldPct);
+    assert.equal(newHits / newSize * 100, newPct);
+    assert.ok(text.includes(oldPct + '%-' + newPct + '%=' + (oldPct - newPct)));
+    const [counts, rates] = captures(text, /分别答对([\d、]+)题，准确率依次为([\d%、]+%)；/);
+    assert.deepEqual(numberList(counts).map(hits => Math.round(hits / oldSize * 100)), numberList(rates));
+  });
+
+  test('11.1 a normalized beam counterexample really prunes the best sequence', () => {
+    const text = plain(chapters.get('c11-1').topics[0].example);
+    const first = numberList(captures(text, /首步概率\(([^)]+)\)/)[0]);
+    const [bestNext, keptJoint, prunedNext, prunedJoint] =
+      captures(text, /下一词概率都是([\d.]+)，.*?×[\d.]+=([\d.]+)。.*?以([\d.]+)的概率.*?×[\d.]+=([\d.]+)/).map(Number);
+    assert.equal(L.sum(first), 1);
+    assert.ok(first[0] > first[1] && first[1] > first[2]);
+    assert.equal(first[0] * bestNext, keptJoint);
+    assert.equal(first[2] * prunedNext, prunedJoint);
+    assert.ok(prunedJoint > keptJoint);
   });
 
   test('10.2 reads KL as the extra log loss on the same outcome distribution', () => {

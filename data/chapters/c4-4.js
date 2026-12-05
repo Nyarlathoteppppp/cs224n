@@ -12,7 +12,7 @@
       lectures: "第 4–5 讲",
       title: "梯度消失与梯度爆炸",
       en: "Vanishing and exploding gradients",
-      hook: "“When she tried to print her tickets, she found that the printer was out of toner. She went to the stationery store to buy more toner. It was very overpriced. After installing the toner into the printer, she finally printed her ___”。人读到这里几乎不假思索就能填出 tickets：它就在这段话的第 $7$ 个词，离末尾的空格隔了三十多个词。上一章学过，普通 RNN 通过隐状态理论上能把全部前文一路带到末尾，也能用沿时间反向传播（BPTT）算出对早期步骤的梯度——可放到真实训练里，它却怎么都学不会这种远距离呼应。问题究竟出在反向传播的哪一步？",
+      hook: "“When she tried to print her tickets, she found that the printer was out of toner. She went to the stationery store to buy more toner. It was very overpriced. After installing the toner into the printer, she finally printed her ___”。人读到这里几乎不假思索就能填出 tickets：它就在这段话的第 $7$ 个词，离末尾的空格隔了三十多个词。上一章学过，普通 RNN 通过隐状态理论上能把全部前文一路带到末尾，也能用沿时间反向传播（BPTT）算出对早期步骤的梯度——可在训练中，它为什么常常很难学到这种远距离呼应？问题究竟出在反向传播的哪一步？",
       background: "早在 20 世纪 90 年代初，研究者就从数学上发现，用梯度下降训练循环神经网络时很难学到长距离依赖（如 Hochreiter 1991 年的学位论文，以及 Bengio、Simard 与 Frasconi 1994 年发表于 IEEE TNN 的经典论文《Learning Long-Term Dependencies with Gradient Descent is Difficult》）。2013 年，Pascanu、Mikolov 与 Bengio 在 ICML 论文《On the difficulty of training recurrent neural networks》（训练循环神经网络的困难）中，从几何角度系统刻画了梯度消失与梯度爆炸，并使按范数进行梯度裁剪成为标准工程做法。语言建模实践中曾有过一项经验性估计：普通 RNN 在该情形下实际能有效利用的上文大约只有前 $7$ 个词，比只看前 $4$ 个词的传统 5-gram 模型强不了多少（具体有效范围会随任务与参数配置而变化，并非普通 RNN 的固定上限）。为了突破这一瓶颈，研究者先后设计了下一章的 LSTM（Hochreiter & Schmidhuber, 1997）、高速网络与残差连接（Srivastava 等人, 2015；He 等人, 2016），直到 2017 年 Transformer（Vaswani 等人, 2017）用自注意力与残差连接直接缩短词与词之间的路径，成为当代大语言模型的主流架构。尽管纯 RNN 在主流语言模型中已被取代，本章的梯度裁剪与“为梯度修建捷径”的设计思想至今仍是现代深度学习训练的常规基石。",
       usedIn: "第 4.5 章的 LSTM 会专门开辟一条“加法记忆”通道来缓解梯度消失；第 5 部分 Transformer 中的残差连接与自注意力也沿用了“让梯度绕开层层连乘”的核心思路。此外，本章的按范数梯度裁剪至今仍是训练深度神经网络（包括现代大语言模型）的标准操作。",
       goals: [
@@ -215,7 +215,7 @@
       ],
       takeaways: [
         "沿时间反向传播要把每步局部导数**一连串乘起来**；简化地看就是反复乘 $W_h$。因子偏小导致梯度**指数级缩水**（梯度消失），因子偏大则导致梯度**指数级暴涨**（梯度爆炸）。",
-        "梯度消失使参数更新几乎只听命于近处损失，**远距离关系学不到**（如隔着三十多词的 tickets），普通 RNN 实际有效上下文约 $7$ 个词；且整个过程**不会报错**。",
+        "梯度消失使参数更新几乎只听命于近处损失，**远距离关系更难学到**（如隔着三十多词的 tickets），个别语言建模实验估计普通 RNN 的有效上下文约 $7$ 个词；且整个过程**不会报错**。",
         "梯度爆炸会让更新一步飞离局部谷底，甚至因数值上溢产生 NaN；**按范数梯度裁剪**在超限时等比例缩短梯度长度，保持方向不变。",
         "梯度消失的根子是隐状态每步被整块重写。治本思路是**加法记忆**（第 4.5 章 LSTM）与**直通捷径**（第 5 部分残差连接与注意力）。"
       ],

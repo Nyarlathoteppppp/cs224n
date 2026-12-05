@@ -98,7 +98,7 @@
   const PREFIX = 'cs224n:';
   const store = {
     get(key, fallback) { try { const v = root.localStorage.getItem(PREFIX + key); return v == null ? fallback : JSON.parse(v); } catch (e) { return fallback; } },
-    set(key, value) { try { root.localStorage.setItem(PREFIX + key, JSON.stringify(value)); } catch (e) { /* storage unavailable */ } },
+    set(key, value) { try { root.localStorage.setItem(PREFIX + key, JSON.stringify(value)); return true; } catch (e) { return false; } },
   };
 
   C.dom = { h, s, append, clear, fmt, slider, segmented, button, tex, texHTML, store, KATEX_OPTS };

@@ -39,8 +39,13 @@
     function check() {
       let correct;
       if (type === 'numeric') {
-        const v = parseFloat(String(numeric.value).replace('−', '-'));
-        if (Number.isNaN(v)) { feedback.innerHTML = '<p class="warn-text">请先输入数字（支持小数和负号）。</p>'; return; }
+        const value = numeric.value.trim().replace(/−/g, '-');
+        const v = Number(value);
+        if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) || !Number.isFinite(v)) {
+          feedback.className = 'quiz-feedback';
+          feedback.innerHTML = '<p class="warn-text">请输入计算后的数值，可以使用小数、负号或科学记数法。</p>';
+          return;
+        }
         correct = Math.abs(v - question.answer) <= (question.tol == null ? 0.005 : question.tol);
       } else {
         const chosen = inputs.filter((x) => x.checked).map((x) => +x.value);

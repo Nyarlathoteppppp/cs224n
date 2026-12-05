@@ -171,7 +171,7 @@
   }
 
   function rope(el, c) {
-    let offset = 0, delta = 2; const out = h('div');
+    let offset = 0, delta = -2; const out = h('div');
     function draw() {
       const m = 6 + offset, n = m + delta, r = A.rotary(m, n);
       const fig = s('svg', { viewBox: '0 0 270 220', class: 'adv-rope', role: 'img', 'aria-label': c.title });

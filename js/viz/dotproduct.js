@@ -43,7 +43,7 @@
     const presets = h('div.viz-row',
       button('正文的例子', () => set([3, 1], [1, 2])),
       button('转到垂直', () => set([3, 1], [-1, 3])),
-      button('转到反向', () => set([3, 1], [-2, -1])),
+      button('转到反向', () => set([3, 1], [-3, -1])),
       button('同方向、更长', () => set([3, 1], [3.9, 1.3])));
     el.append(presets, h('div.dp-layout', svg, h('div.dp-panel', out.vecs, out.alg, out.geo, out.proj, out.cos, out.verdict)));
 
@@ -115,13 +115,13 @@
       out.vecs.innerHTML = '<span class="dp-v"><b class="dp-a">a = [' + f1(a[0]) + ', ' + f1(a[1]) + ']</b>　<b class="dp-b">b = [' + f1(b[0]) + ', ' + f1(b[1]) + ']</b></span>';
       out.alg.innerHTML = '<span class="dp-k">按分量相乘求和</span><span class="dp-v">' + f1(a[0]) + '×' + f1(b[0]) + ' + ' + f1(a[1]) + '×' + f1(b[1]) + ' = <b>' + f2(dot) + '</b></span>';
       out.geo.innerHTML = '<span class="dp-k">长度 × 长度 × cos θ</span><span class="dp-v">' + f2(na) + ' × ' + f2(nb) + ' × cos ' + (theta * 180 / Math.PI).toFixed(1) + '° = <b>' + f2(na * nb * cos) + '</b></span>';
-      out.proj.innerHTML = '<span class="dp-k">a 在 b 方向上的投影</span><span class="dp-v">' + f2(t) + '，乘以 b 的长度 ' + f2(nb) + (Math.abs(Math.abs(t) - nb) < 0.005 ? '（这里两数恰好相等）' : '') + ' = <b>' + f2(t * nb) + '</b></span>';
+      out.proj.innerHTML = '<span class="dp-k">a 在 b 方向上的投影</span><span class="dp-v">' + f2(t) + '，乘以 b 的长度 ' + f2(nb) + (Math.abs(t - nb) < 1e-9 ? '（这里两数恰好相等）' : '') + ' = <b>' + f2(t * nb) + '</b></span>';
       out.cos.innerHTML = '<span class="dp-k">余弦相似度</span><span class="dp-v"><b>' + f2(cos) + '</b>（仅看方向）</span>';
       // coordinates are multiples of 0.1, so a dot product of exactly 0 is reachable
       const zero = Math.abs(dot) < 1e-9, near = !zero && Math.abs(cos) < 0.05;
-      out.verdict.textContent = zero ? '两向量垂直：点积等于 0，方向彼此无关。'
+      out.verdict.textContent = zero ? '两向量垂直：夹角为 90°，点积等于 0。'
         : near ? '快要垂直：余弦值靠近 0；但点积的数值还会随向量长短变化。'
-        : cos < -0.9995 ? '指向完全相反（180°）：两向量长度不变时，点积降到最低。'
+        : dot < 0 && Math.abs(a[0] * b[1] - a[1] * b[0]) < 1e-9 ? '指向完全相反（180°）：两向量长度不变时，点积降到最低。'
         : dot > 0 ? '夹角不到 90°：点积大于 0。长度不变时，两向量指得越齐，点积越高。' : '夹角超过 90°：点积小于 0；长度不变时，越偏向反方向（180°），点积越低。';
       out.verdict.className = 'dp-verdict ' + (zero || near ? 'zero' : dot > 0 ? 'pos' : 'neg');
     }

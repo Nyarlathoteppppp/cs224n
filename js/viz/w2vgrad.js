@@ -34,7 +34,7 @@
       s('defs', head('wg-hv-' + uid, 'wg-hv'), head('wg-hs-' + uid, 'wg-hs'), head('wg-hp-' + uid, 'wg-hp')), grid, trailPath, pull, uDots, expDot, expLabel, vArrow, stepArrow, vLabel, vHandle);
 
     const probs = h('div.wg-probs'), read = h('div.wg-read');
-    const sa = slider('学习率 α', { min: 0.1, max: 2, step: 0.1, value: alpha, format: (v) => v.toFixed(1), onInput: (v) => { alpha = v; render(); } });
+    const sa = slider('学习率 α', { min: 0.1, max: 2, step: 0.1, value: alpha, format: (v) => v.toFixed(1), onInput: (v) => { alpha = v; stopped = false; render(); } });
     el.append(
       h('div.viz-row', sa, button('走一步', () => step(1), 'primary'), button('走五步', () => step(5)), button('重来', () => { vc = [1, 0.5]; trail = [vc.slice()]; stopped = false; render(); }),
         h('span.viz-note', '点击任意词旁的圆点（表示该词的上下文向量 u），即可将它选为真实的上下文词')),

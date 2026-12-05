@@ -16,6 +16,7 @@
   const mastered = () => new Set(store.get('mastered', []));
   const quizOf = (c) => [].concat(c.quiz || []);
   let observer = null;
+  let currentChapter = null;
 
   /* ---------- theme and font ---------- */
   function currentTheme() { return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
@@ -89,8 +90,10 @@
 
   /* ---------- search ---------- */
   function plainText(c) {
-    const topics = (c.topics || []).map((t) => [t.title, t.question, t.intuition, t.math, t.example, t.extra, t.story, t.takeaway].join(' '));
-    return [c.title, c.en, c.hook, c.background, c.usedIn].concat(topics).join(' ').replace(/\$[^$]*\$/g, ' ').replace(/[#*|>`_:]/g, ' ').replace(/\s+/g, ' ');
+    const topics = (c.topics || []).map((t) => [t.title, t.question, t.intuition, t.math, t.example, t.extra, t.story, t.takeaway,
+      ...(t.formulas || []).map((f) => [f.title, ...(f.parts || []).map((p) => p.label + ' ' + p.text)].join(' '))].join(' '));
+    return [c.num, c.title, c.en, c.hook, c.background, c.usedIn, ...(c.goals || []), ...topics, c.compare, ...(c.takeaways || [])]
+      .join(' ').replace(/\$[^$]*\$/g, ' ').replace(/[#*|>`_:]/g, ' ').replace(/\s+/g, ' ');
   }
   function search(q) {
     const box = document.getElementById('toc-results'), list = document.getElementById('toc-list');
@@ -101,6 +104,7 @@
       const text = plainText(c), i = text.toLowerCase().indexOf(q);
       if (i >= 0) hits.push({ c, snippet: text.slice(Math.max(0, i - 18), i + q.length + 30) });
     });
+    hits.sort((a, b) => Number(b.c.num === q) - Number(a.c.num === q));
     clear(box).put(hits.length
       ? hits.map((x) => h('a.toc-hit', { href: '#/c/' + x.c.id }, h('b', x.c.num + ' ' + x.c.title), h('small', '…' + x.snippet + '…')))
       : h('p.muted', '未在目录或正文中找到“' + q + '”，可换用英文术语或更短的关键词重试。'));
@@ -157,15 +161,20 @@
       h('div.prereq-title', '开始之前，你需要知道'),
       h('ul', c.prereq.map((p) => {
         const target = p.ch && byId(p.ch);
-        const where = p.here ? h('a.prereq-where.prereq-here', { href: '#t-' + p.here, onclick: (e) => { e.preventDefault(); scrollToId('t-' + p.here); } }, '本章补课 ↓')
+        const where = p.here ? h('a.prereq-where.prereq-here', sectionLink(c, 't-' + p.here), '本章补课 ↓')
           : target ? h('a.prereq-where', { href: '#/c/' + target.id }, target.num + ' ' + target.title) : h('span.prereq-where.muted', p.where || '');
         return h('li', h('span', { html: inline(p.text) }), where);
       })));
   }
 
-  function scrollToId(id) {
-    const el = document.getElementById(id);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  function sectionLink(chapter, id) {
+    const href = '#/c/' + chapter.id + '?section=' + encodeURIComponent(id);
+    return { href, onclick(e) {
+      if (location.hash === href && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        document.getElementById(id)?.scrollIntoView({ block: 'start' });
+      }
+    } };
   }
 
   function renderChapter(c) {
@@ -195,7 +204,7 @@
       .concat(endParts.map((p) => ({ id: 'end-' + p.id, label: p.label, num: '✓' })));
     const flowbar = flow.length ? h('nav.flowbar', { 'aria-label': '本章的问题' }, flow.map((f, k) => [
       k ? h('span.flow-arrow', { 'aria-hidden': 'true' }, '›') : null,
-      h('a', { href: '#' + f.id, dataset: { flow: f.id }, onclick: (e) => { e.preventDefault(); scrollToId(f.id); } }, h('b', f.num), f.label)])) : null;
+      h('a', { ...sectionLink(c, f.id), dataset: { flow: f.id } }, h('b', f.num), f.label)])) : null;
 
     const masteredBox = h('input', { type: 'checkbox', id: 'mastered' });
     masteredBox.checked = done.has(c.id);
@@ -206,10 +215,9 @@
     const noteArea = h('textarea.note-area', { id: 'note-' + c.id, rows: 4, placeholder: '记下你的疑问、想法或推导草稿' });
     noteArea.value = store.get('note:' + c.id, '');
     const noteStatus = h('span.note-status');
-    let noteTimer = null;
     noteArea.addEventListener('input', () => {
-      clearTimeout(noteTimer);
-      noteTimer = setTimeout(() => { store.set('note:' + c.id, noteArea.value); noteStatus.textContent = '已保存 ' + new Date().toLocaleTimeString(); }, 400);
+      const saved = store.set('note:' + c.id, noteArea.value);
+      noteStatus.textContent = saved ? '已保存 ' + new Date().toLocaleTimeString() : '浏览器未能保存，请复制这段笔记。';
     });
 
     const main = clear(document.getElementById('main-inner'));
@@ -252,8 +260,12 @@
         const key = e.target.dataset.flow, idx = sections.findIndex((s) => s.dataset.flow === key);
         links.forEach((a, k) => { a.classList.toggle('active', a.dataset.flow === key); a.classList.toggle('done', k < idx); });
         const link = links.find((a) => a.dataset.flow === key);
-        if (link && link.scrollIntoView) link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        if (label && link) label.textContent = ' · ' + link.textContent.replace(/^\S+/, '').trim();
+        if (link) {
+          const bar = link.parentElement, item = link.getBoundingClientRect(), bounds = bar.getBoundingClientRect();
+          if (item.left < bounds.left) bar.scrollLeft += item.left - bounds.left;
+          else if (item.right > bounds.right) bar.scrollLeft += item.right - bounds.right;
+          if (label) label.textContent = ' · ' + link.lastChild.textContent;
+        }
         document.getElementById('chapter-progress').style.width = ((idx + 1) / sections.length * 100) + '%';
       });
     }, { rootMargin: '-20% 0px -70% 0px' });
@@ -323,7 +335,7 @@
       const items = [];
       chapters().filter((c) => c.part === part.id).forEach((c) => (c.topics || []).forEach((t) => (t.formulas || []).forEach((f) => {
         if (f.sheet === false) return;
-        items.push(h('div.fs-item', h('div.fs-name', h('span', { html: inline(f.title || t.title) }), h('a.fs-link', { href: '#/c/' + c.id }, c.num + ' ' + c.title)),
+        items.push(h('div.fs-item', h('div.fs-name', h('span', { html: inline(f.title || t.title) }), h('a.fs-link', sectionLink(c, 't-' + t.id), c.num + ' ' + c.title)),
           h('div', { html: C.dom.texHTML(f.latex.replace(/\\htmlClass\{[^}]*\}/g, ''), true) })));
       })));
       if (items.length) { any = true; main.put(h('section.fs-group', h('h2', partLabel(part) + ' · ' + part.title), items)); }
@@ -363,16 +375,22 @@
   /* ---------- router ---------- */
   function route() {
     const hash = location.hash || '#/';
-    if (/^#(t|end)-/.test(hash)) return;                               // in-page anchors
     const m = hash.match(/^#\/c\/([\w-]+)/);
-    if (m && byId(m[1])) renderChapter(byId(m[1]));
+    const chapter = m && byId(m[1]);
+    const section = chapter && new URLSearchParams(hash.split('?')[1]).get('section');
+    if (chapter) {
+      if (chapter !== currentChapter || !section) renderChapter(chapter);
+    }
     else if (hash.startsWith('#/glossary')) renderGlossary();
     else if (hash.startsWith('#/formulas')) renderFormulas();
     else if (hash.startsWith('#/review')) renderReview();
     else renderHome();
+    currentChapter = chapter;
     markActiveTOC(); updateProgress();
     document.body.classList.remove('toc-open');
-    document.getElementById('main').scrollTop = 0; root.scrollTo(0, 0);
+    const target = section && document.getElementById(section);
+    if (target && target.matches('.topic,.ch-part')) target.scrollIntoView({ block: 'start' });
+    else { document.getElementById('main').scrollTop = 0; root.scrollTo(0, 0); }
   }
 
   function init() {
