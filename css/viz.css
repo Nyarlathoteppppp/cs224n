@@ -395,6 +395,7 @@
 .ng-pane { margin-top: 6px; }
 .ng-sliders { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin: 6px 0 10px; }
 .ng-sliders .slider input[type="range"] { width: 120px; }
+.ng-sliders .slider-label { white-space: normal; }
 .ng-out { display: grid; gap: 6px; margin: 8px 0; }
 .ng-bar { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) 4em; align-items: center; gap: 10px; min-width: 0; }
 .ng-label { font-weight: 600; text-align: right; color: var(--text-2); }

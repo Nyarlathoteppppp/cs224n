@@ -31,7 +31,7 @@
     ['转移系统', 'transition system'], ['缓冲区', 'buffer'], ['依存结构', 'dependency structure'], ['依存树', 'dependency tree'],
     ['栈', 'stack', null, /^顶/], ['树库', 'treebank'], ['贪心', 'greedy'], ['介词短语', 'prepositional phrase'], ['短语结构', 'phrase structure'], ['词性标注', 'part-of-speech tagging'], ['词性', 'part of speech, POS'], ['指示特征', 'indicator feature'], ['嵌入矩阵', 'embedding matrix'],
     // Part 4
-    ['语言模型', 'language model'], ['马尔可夫假设', 'Markov assumption'], ['沿时间反向传播', 'backpropagation through time, BPTT'], ['暴露偏差', 'exposure bias'], ['长短时记忆', 'long short-term memory, LSTM'], ['遗忘门', 'forget gate'], ['输入门', 'input gate'], ['输出门', 'output gate'], ['更新门', 'update gate'], ['重置门', 'reset gate'], ['双向 RNN', 'bidirectional RNN'], ['平行语料', 'parallel corpus'], ['注意力分数', 'attention scores'], ['注意力分布', 'attention distribution'], ['注意力输出', 'attention output'], ['对齐', 'alignment'], ['位置向量', 'position vector'], ['正弦位置编码', 'sinusoidal position encoding'], ['前馈网络', 'feed-forward network'], ['端到端', 'end-to-end'], ['平滑', 'smoothing'], ['回退', 'backoff'], ['指代', 'coreference'], ['大语言模型', 'large language model, LLM'], ['循环神经网络', 'recurrent neural network, RNN'], ['隐状态', 'hidden state'],
+    ['语言模型', 'language model'], ['马尔可夫假设', 'Markov assumption'], ['沿时间反向传播', 'backpropagation through time, BPTT'], ['暴露偏差', 'exposure bias'], ['长短时记忆', 'long short-term memory, LSTM'], ['遗忘门', 'forget gate'], ['输入门', 'input gate'], ['输出门', 'output gate'], ['更新门', 'update gate'], ['重置门', 'reset gate'], ['双向 RNN', 'bidirectional RNN'], ['平行语料', 'parallel corpus'], ['注意力分数', 'attention scores'], ['注意力分布', 'attention distribution'], ['注意力输出', 'attention output'], ['对齐', 'alignment'], ['位置向量', 'position vector'], ['正弦位置编码', 'sinusoidal position encoding'], ['前馈网络', 'feed-forward network'], ['端到端', 'end-to-end'], ['平滑', 'smoothing'], ['标签平滑', 'label smoothing'], ['回退', 'backoff'], ['指代', 'coreference'], ['大语言模型', 'large language model, LLM'], ['循环神经网络', 'recurrent neural network, RNN'], ['隐状态', 'hidden state'],
     ['困惑度', 'perplexity'], ['梯度消失', 'vanishing gradient'], ['梯度爆炸', 'exploding gradient'], ['梯度裁剪', 'gradient clipping'],
     ['长短期记忆网络', 'long short-term memory, LSTM'], ['机器翻译', 'machine translation'], ['编码器', 'encoder'], ['解码器', 'decoder'],
     // Part 5
@@ -39,7 +39,7 @@
     ['位置编码', 'position encoding'], ['残差连接', 'residual connection'], ['层归一化', 'layer normalization'], ['掩码', 'mask'],
     ['预训练', 'pretraining'], ['字节对编码', 'byte-pair encoding, BPE'], ['子词分词', 'subword tokenization'], ['自回归', 'autoregressive'], ['掩码语言模型', 'masked language model, MLM'],
     ['上下文学习', 'in-context learning, ICL'], ['思维链', 'chain-of-thought, CoT'], ['零样本', 'zero-shot'], ['少样本', 'few-shot'], ['缩放定律', 'scaling law'],
-    ['微调', 'fine-tuning', null, /^整/], ['监督微调', 'supervised fine-tuning, SFT'], ['指令微调', 'instruction tuning'], ['奖励模型', 'reward model'],
+    ['微调', 'fine-tuning'], ['监督微调', 'supervised fine-tuning, SFT'], ['指令微调', 'instruction tuning'], ['奖励模型', 'reward model'],
     ['基于人类反馈的强化学习', 'reinforcement learning from human feedback, RLHF'], ['近端策略优化', 'proximal policy optimization, PPO'], ['直接偏好优化', 'direct preference optimization, DPO'], ['KL 散度', 'KL divergence'],
     ['参数高效微调', 'parameter-efficient fine-tuning, PEFT'], ['低秩自适应', 'low-rank adaptation, LoRA'], ['模型量化', 'quantization'], ['键值缓存', 'KV cache'], ['混合专家', 'mixture of experts, MoE'], ['检索增强生成', 'retrieval-augmented generation, RAG'], ['知识蒸馏', 'knowledge distillation'],
     ['基准测试', 'benchmark'], ['数据污染', 'data contamination'], ['幻觉', 'hallucination'],
@@ -51,6 +51,25 @@
   const big = new RegExp('(' + items.map((it) => esc(it.zh)).join('|') + ')(\\*\\*(?!\\*))?', 'g');
   const byZh = new Map(items.map((it) => [it.zh, it]));
 
+  // Exclude ordinary grammatical uses of words which also name NLP methods.
+  // Bare terms remain candidates, even in a sentence without a familiar technical phrase.
+  const ordinaryUses = {
+    '微调': [/(?:往哪边|向[左右]|左右|输入|变量)$/, /^(?:一步|一点|一个数|极小量|数值参数)/],
+    '对齐': [/(?:首尾|维度|中心)$/, /^(?:期望|到(?:参照原文|统一尺度))/],
+    '平滑': [/(?:更|方向)$/, /^(?:地|门控|变体|方向|可导|非线性)/],
+  };
+  function isTermUse(term, text, offset) {
+    const end = offset + term.length;
+    const after = text.slice(end, end + 32).replace(/^\*\*/, '');
+    const item = byZh.get(term);
+    if (item && item.not && item.not.test(after)) return false;
+    const ordinary = ordinaryUses[term];
+    if (!ordinary) return true;
+    const before = text.slice(Math.max(0, offset - 12), offset).replace(/\*\*$/, '');
+    if (term === '微调' && /[稍略轻]$/.test(before) && after.startsWith('整')) return false;
+    return !ordinary[0].test(before) && !ordinary[1].test(after);
+  }
+
   let ctx = null;
   function begin(chapterId) { ctx = { ch: chapterId, seen: new Set() }; }
   function end() { ctx = null; }
@@ -60,7 +79,7 @@
     return text.replace(big, (whole, match, stars, offset) => {
       const it = byZh.get(match);
       const after = text.slice(offset + whole.length, offset + whole.length + 4);
-      if (it.not && it.not.test(after)) return whole;                               // a different word, e.g. 词表示
+      if (!isTermUse(match, text, offset)) return whole;
       if (/^\**\s*[（(]/.test(after)) { ctx.seen.add(it.key); return whole; }       // author already glossed it
       if (ctx.seen.has(it.key)) return whole;
       if (it.scope === 'p0' && !/^c0-/.test(ctx.ch)) return whole;
@@ -77,5 +96,5 @@
     return src.split(/(<[^>]+>|`[^`]*`|\]\([^)]*\))/g).map((part, i) => (i % 2 ? part : applyText(part))).join('');
   }
 
-  C.terms = { begin, end, apply, LIST };
+  C.terms = { begin, end, apply, isTermUse, LIST };
 })(window);

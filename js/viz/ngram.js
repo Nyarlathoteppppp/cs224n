@@ -19,7 +19,7 @@
 
   function mount(el) {
     const part = h('div');
-    el.append(h('div.viz-row', segmented([{ value: 'count', label: '① 数次数' }, { value: 'gen', label: '② 逐词生成' }], 'count', (v) => show(v), '演示切换'), part));
+    el.append(h('div.viz-row', segmented([{ value: 'count', label: '① 数次数' }, { value: 'gen', label: '② 逐词生成' }], 'count', (v) => show(v), '演示切换')), part);
     const countPane = countView(), genPane = genView();
     function show(v) { part.innerHTML = ''; part.append(v === 'count' ? countPane : genPane); }
     show('count');
@@ -30,6 +30,21 @@
       h('span.ng-label', label),
       h('span.ng-track', h('span.ng-fill', { style: { width: Math.max(0, Math.min(1, p)) * 100 + '%' } })),
       h('span.ng-val', fmt(p, 3)));
+  }
+
+  // A separate four-word teaching corpus, shown only when the long context has count zero.
+  function zeroContextExample() {
+    const shortCounts = { books: 6, exams: 2, notes: 1, bags: 1 };
+    const words = Object.keys(shortCounts), counts = Object.values(shortCounts);
+    const total = counts.reduce((a, b) => a + b, 0);
+    const backoff = C.core.prob.normalize(counts);
+    const smooth = '1/' + words.length + ' = ' + fmt(100 / words.length, 0) + '%';
+    const rows = words.map((word, i) => [
+      word, counts[i], smooth, counts[i] + '/' + total + ' = ' + fmt(100 * backoff[i], 0) + '%',
+    ]);
+    return h('div.ng-zero-example',
+      h('h4', "零分母状态：加一平滑与直接回退"), h('p', "本表为教学自造数据，下一词候选限定为 books、exams、notes、bags；因从未见过长前文 students opened their，未平滑相对频数估计无法计算。第二列给出短前文 opened their 的后续次数。"),
+      C.viz.lesson.table(["候选词", "短前文次数", "加一平滑", "回退概率"], rows));
   }
 
   function countView() {
@@ -53,9 +68,8 @@
       note.innerHTML = '';
       note.className = 'ng-note';
       if (pb == null) {
-        out.append(h('div.ng-formula', 'P(w | students opened their) = count(students opened their w) / 0'));
-        note.classList.add('is-bad');
-        note.append(h('b', '分母为零：'), '语料中从未出现过 “students opened their”，导致任何词都无法算出条件概率。课件提到的应对办法是', h('b', '回退'), '：缩短依赖的前文长度，例如只看 “opened their”。');
+        out.append(h('div.ng-formula', '未平滑相对频数估计：计数比 = 0/0（未定义）'), zeroContextExample());
+        note.append("长前文频次全零时，加一平滑只给各候选加上相同的计数，结果变成无差别的均匀分布。直接回退则转用短前文 opened their 的观测记录，保留了候选词之间原本的高低倾向。");
         return;
       }
       const other = Math.max(0, 1 - pb - pe);

@@ -157,25 +157,39 @@ function chapterText(c) {
   return out.concat(c.takeaways || []).filter((x) => typeof x === 'string').join('\n')
     .replace(/```[\s\S]*?```/g, ' ').replace(/\$\$[\s\S]+?\$\$/g, ' ').replace(/\$[^\n$]+?\$/g, ' ');
 }
+function firstUnexplainedUse(text, term) {
+  // A shorter term nested in its own registered compound has a different introduction.
+  const longer = Object.keys(TAUGHT).filter((other) => other !== term && other.includes(term));
+  let i = text.indexOf(term);
+  while (i >= 0) {
+    const nested = longer.some((other) => {
+      const start = i - other.indexOf(term);
+      return start >= 0 && text.startsWith(other, start);
+    });
+    if (!nested && global.CS224N.terms.isTermUse(term, text, i)) break;
+    i = text.indexOf(term, i + 1);
+  }
+  if (i < 0) return null;
+  const after = text.slice(i + term.length).replace(/^\*+/, '');
+  const start = Math.max(text.lastIndexOf('。', i), text.lastIndexOf('\n', i), text.lastIndexOf('？', i)) + 1;
+  const ends = ['。', '\n', '？'].map((p) => text.indexOf(p, i)).filter((k) => k >= 0);
+  const sentence = text.slice(start, ends.length ? Math.min(...ends) : text.length);
+  const before = text.slice(0, i);
+  const inBrackets = before.lastIndexOf('（') > before.lastIndexOf('）');
+  const routeRow = /^\|\s*\d/.test(sentence.trim());
+  const namedAfterDefinition = /\S.*[，：—]\s*(?:这就是|这种现象称为|这个过程叫作)\s*\*{0,2}$/.test(before.slice(start));
+  if (GLOSS.test(after) || namedAfterDefinition || inBrackets || routeRow || POINTER.test(sentence)) return null;
+  return sentence.trim();
+}
+
+require('./terms.test.js')(global.CS224N.terms, firstUnexplainedUse);
 const forward = [];
 content.chapters.filter((c) => !c.stub).forEach((c) => {
   const text = chapterText(c);
   Object.entries(TAUGHT).forEach(([term, where]) => {
     if (where === c.id || (where && order(where) <= order(c.id))) return;
-    // first occurrence that is not part of a longer listed term (自监督学习 is not 监督学习)
-    const longer = Object.keys(TAUGHT).filter((t) => t !== term && t.includes(term));
-    let i = text.indexOf(term);
-    while (i >= 0 && longer.some((t) => { const k = t.indexOf(term); return text.slice(i - k, i - k + t.length) === t; })) i = text.indexOf(term, i + 1);
-    if (i < 0) return;
-    const after = text.slice(i + term.length).replace(/^\*+/, '');
-    const start = Math.max(text.lastIndexOf('。', i), text.lastIndexOf('\n', i), text.lastIndexOf('？', i)) + 1;
-    const ends = ['。', '\n', '？'].map((p) => text.indexOf(p, i)).filter((k) => k >= 0);
-    const sentence = text.slice(start, ends.length ? Math.min(...ends) : text.length);
-    const before = text.slice(0, i);
-    const inBrackets = before.lastIndexOf('（') > before.lastIndexOf('）');   // the term itself names a bracketed gloss
-    const routeRow = /^\|\s*\d/.test(sentence.trim());                      // a row of a “部分 | 内容” route table
-    if (GLOSS.test(after) || inBrackets || routeRow || POINTER.test(sentence)) return;
-    forward.push(c.id + ': “' + term + '”' + (where ? '（第 ' + where.slice(1).replace('-', '.') + ' 章才讲）' : '（本站不单独讲）') + '没有解释或指引：' + sentence.trim().slice(0, 60));
+    const sentence = firstUnexplainedUse(text, term);
+    if (sentence) forward.push(c.id + ': “' + term + '”' + (where ? '（第 ' + where.slice(1).replace('-', '.') + ' 章才讲）' : '（本站不单独讲）') + '没有解释或指引：' + sentence.slice(0, 60));
   });
 });
 forward.forEach((f) => warn('先用后讲', f));

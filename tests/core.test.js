@@ -628,6 +628,16 @@ test('N06 p11–p12: a GRU with update gate z ≈ 1 copies the previous state', 
   nearAll(r.h, [0.3, -0.7], 1e-12);
 });
 
+test('Chapter 4.4: a single sigmoid time step scales each row of the recurrent weights', () => {
+  const weights = [[2, -3], [1, 4]], initial = [0, 0];
+  const model = { E: [[0]], Wh: weights, We: [[0], [0]], b1: [0, Math.log(3)], U: [[1, 1]], b2: [0] };
+  const next = h0 => RNN.forward({ ...model, h0 }, [0, 0]).steps[0].h;
+  const hidden = next(initial);
+  nearAll(hidden, [0.5, 0.75]);
+  const jacobian = hidden.map((_, i) => C.gradient(h0 => next(h0)[i], initial));
+  nearAll(jacobian, [[0.5, -0.75], [0.1875, 0.75]], 1e-8);
+});
+
 test('Chapter 4.4 controlled sigmoid RNN: bounded states can still have exploding gradients', () => {
   for (const scale of [0.5, 1, 2, 4]) {
     const p = { E: [[0], [0]], Wh: [[4 * scale]], We: [[0]], b1: [-2 * scale], U: [[0], [1]], b2: [0, 0], h0: [0.5] };
@@ -677,6 +687,16 @@ test('Chapter 5.2 example: “his” in “Zuko made his uncle tea” (made-up X
   nearAll(r.weights[2], [0.263, 0.152, 0.236, 0.164, 0.185], 5e-4);
   nearAll(r.output[2], [0.501, 0.310, 0.538], 5e-4);
   eq(r.scores.length, 5); eq(r.scores[0].length, 5, 'n × n scores');
+});
+
+test('Chapters 5.2 and 5.5: scaling changes attention weights; padding removes a key', () => {
+  const keys = L.identity(2), values = [[2], [6]];
+  const simple = ATT.attend([1, 0], keys, values);
+  const scaled = ATT.attend([1, 0], keys, values, 1 / Math.sqrt(2));
+  nearAll(simple.weights, [0.731, 0.269], 5e-4);
+  nearAll(scaled.weights, [0.670, 0.330], 5e-4);
+  nearAll(P.softmax([0, 0, 0, 0]), [0.25, 0.25, 0.25, 0.25]);
+  nearAll(P.softmax([0, 0, 0, -Infinity]), [1/3, 1/3, 1/3, 0]);
 });
 
 test('L05 p50: causal mask on [START] The chef who: future weights are 0, rows sum to 1', () => {

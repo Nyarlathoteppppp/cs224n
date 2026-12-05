@@ -119,6 +119,19 @@ const { chromium } = require('playwright-core');
     }
 
     // Check quantities through the same controls used by readers, including defined limits.
+    // A never-seen history has no raw estimate. Smoothing and backing off yield different distributions.
+    await mount(refs.find(r => r.id === 'ngram'));
+    const countPane = page.locator('#viz-check .ng-pane');
+    await countPane.locator('input[type=range]').first().fill('0');
+    assert.deepEqual(await countPane.locator('tbody tr').evaluateAll(rows => rows.map(row =>
+      Array.from(row.cells, cell => cell.textContent))), [
+      ['books', '6', '1/4 = 25%', '6/10 = 60%'], ['exams', '2', '1/4 = 25%', '2/10 = 20%'],
+      ['notes', '1', '1/4 = 25%', '1/10 = 10%'], ['bags', '1', '1/4 = 25%', '1/10 = 10%'],
+    ]);
+    await countPane.getByRole('button', { name: '恢复课件的数' }).click();
+    assert.equal(await countPane.locator('table').count(), 0);
+    assert.deepEqual(await countPane.locator('.ng-val').allTextContents(), ['0.400', '0.100', '0.500']);
+
     await mount(refs.find(r => r.id === 'agent-loop'));
     for (let i = 1; i < 6; i++) await page.locator('[data-action=next]').click();
     assert.equal(await page.locator('.adv-trace li').count(), 6);
@@ -361,6 +374,11 @@ const { chromium } = require('playwright-core');
     await zoom.press('Space');
     assert.equal(await zoom.getAttribute('aria-pressed'), 'false');
     assert.ok(await viewport.evaluate((v) => v.scrollWidth <= v.clientWidth + 1));
+    await page.goto((process.env.CS224N_BASE_URL || 'http://127.0.0.1:8224/') + '#/c/c4-1');
+    const mobileNgram = page.locator('[data-visual=ngram] .visual-contents');
+    await mobileNgram.locator('input[type=range]').first().fill('0');
+    assert.ok(await mobileNgram.evaluate(el => el.scrollWidth <= el.clientWidth + 1),
+      'zero-context example must fit the visible card');
     await page.goto((process.env.CS224N_BASE_URL || 'http://127.0.0.1:8224/') + '#/c/c11-3');
     await page.waitForFunction(() => document.querySelector('.ch-title')?.textContent.startsWith('11.3'));
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

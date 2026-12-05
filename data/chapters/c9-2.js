@@ -52,7 +52,12 @@
               title: "语言 Agent 的单步决策与环境反馈",
               latex: "\\htmlClass{fx-act}{a_t} \\sim \\htmlClass{fx-policy}{\\pi_\\theta}(\\cdot \\mid \\htmlClass{fx-hist}{h_t}), \\quad \\htmlClass{fx-obs}{o_t} = \\htmlClass{fx-env}{\\mathcal{E}}(s_t, a_t)",
               parts: [
-                { key: "act", label: "第 t 步动作", color: "#2563eb", text: "Agent 在第 t 步选出的行动，既可以是内部推理思考，也可以是外部工具调用或最终的停止回复" },
+                {
+                  key: "act",
+                  label: "第 t 步动作",
+                  color: "#2563eb",
+                  text: "Agent 在第 t 步选出的行动，既可以是内部推理思考，也可以是外部工具调用（向搜索引擎、计算器等外部程序发出请求并取回结果，见第 9.3 章）或最终的停止回复"
+                },
                 { key: "policy", label: "模型策略", color: "#7c3aed", text: "以大语言模型为核心的条件概率分布，推理阶段通常保持参数 θ 固定，依靠上下文决定动作" },
                 { key: "hist", label: "上下文历史", color: "#059669", text: "截至第 t 步读到的状态记录，包含任务目标、召回记忆以及此前所有动作与观察" },
                 { key: "obs", label: "环境观察", color: "#d97706", text: "外部系统执行动作后返回的真实反馈，例如续借成功提示、报错信息或查询结果" },

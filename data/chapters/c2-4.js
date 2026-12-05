@@ -97,7 +97,7 @@
             "2. **计算激活导数**：套用第 2.2 章的 $\\tanh'(z) = 1 - \\tanh^2(z)$，得 $f'(z_1) = 1 - (-0.9217)^2 \\approx 0.151$，$f'(z_2) = 1 - 0.9562^2 \\approx 0.086$，合写为 $f'(z) \\approx [0.151,\\ 0.086]^\\top$。",
             "3. **逐元素乘出 $\\delta$**：保留未四舍五入的中间值计算，$\\delta = u^\\top \\odot f'(z)^\\top \\approx \\begin{bmatrix} 2\\times 0.1505 & (-1)\\times 0.0856 \\end{bmatrix} \\approx \\begin{bmatrix} 0.301 & -0.086 \\end{bmatrix}$（一行）。",
             "",
-            "由此得到 $\\partial s/\\partial b$ 的两个分量约是 $0.301$ 和 $-0.086$：按 Jacobian 写法排成上面这一行，若按本章最后一节的“形状约定”写成和 $b$ 一样的列向量，则转置为 $\\delta^\\top$。如果你像第 2.3 章那样把 $b_1$、$b_2$ 各自单独微调极小量去测得分的变化率，算出的正是这两个数。"
+            "由此得到 $\\partial s/\\partial b$ 的两个分量约是 $0.301$ 和 $-0.086$：按 Jacobian 写法排成上面这一行，若按本章最后一节的“形状约定”写成和 $b$ 一样的列向量，则转置为 $\\delta^\\top$。如果你像第 2.3 章那样把 $b_1$、$b_2$ 各自单独轻轻挪动一点去测得分的变化率，算出的正是这两个数。"
           ].join('\n'),
           takeaway: "手推梯度的三步法：拆开计算并标清形状 → 沿依赖链写 Jacobian 连乘 → 代入常用 Jacobian 化简；最终得 $\\partial s/\\partial b = u^\\top \\odot f'(z)^\\top = \\delta$（Jacobian 写法是一行，按形状约定写成一列 $\\delta^\\top$）。"
         },
@@ -191,7 +191,7 @@
             "- $\\partial s/\\partial u = h \\approx [-0.922,\\ 0.956]^\\top$；",
             "- $\\partial s/\\partial x = W^\\top \\delta^\\top$：将 $W^\\top = \\begin{bmatrix} 0.5 & 1 \\\\ -1 & 0.3 \\\\ 0.2 & -0.5 \\end{bmatrix}$ 与 $\\delta^\\top \\approx \\begin{bmatrix} 0.3011 \\\\ -0.0856 \\end{bmatrix}$ 相乘，三个分量依次为 $0.5\\times 0.3011 + 1\\times (-0.0856) \\approx 0.065$、$(-1)\\times 0.3011 + 0.3\\times (-0.0856) \\approx -0.327$、$0.2\\times 0.3011 + (-0.5)\\times (-0.0856) \\approx 0.103$，即 $\\partial s/\\partial x \\approx [0.065,\\ -0.327,\\ 0.103]^\\top$。",
             "",
-            "以上每一个数字都可以用第 2.5 章要专门讲的“微调参数测变化率”数值方法逐项检验，结果完全吻合。"
+            "以上每一个数字都可以用第 2.5 章要专门讲的“轻轻挪动参数测变化率”数值方法逐项检验，结果完全吻合。"
           ].join('\n'),
           visuals: [{ id: "outer-product", type: "video", at: "example" }],
           takeaway: "上游梯度 $\\delta = u^\\top \\odot f'(z)^\\top$ 只算一次、处处复用；单个权重梯度是 $\\partial s/\\partial W_{ij} = \\delta_i x_j$，整张矩阵合起来就是外积 $\\delta^\\top x^\\top$。"
