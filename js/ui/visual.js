@@ -58,7 +58,12 @@
     const spec = (C.content.videoSpecs || {})[ref.id];
     const v = (C.content.videos || {})[ref.id];
     if (!v || !C.player) return specCard('video', ref.id, spec);
-    return C.player.mount(ref.id, v);
+    const card = C.player.mount(ref.id, v, ref.step);
+    if (ref.step == null) return card;
+    const label = v.steps[ref.step].label;
+    const recap = h('details.lesson-film-recap', h('summary', v.title + ' · ' + label), card);
+    recap.addEventListener('toggle', () => { if (!recap.open) card.querySelector('video').pause(); });
+    return recap;
   }
 
   function unmountAll() {

@@ -1,4 +1,4 @@
-/* Numeric answer-key regressions for the final 18 chapters and appendix. Run with core.test.js. */
+/* Numeric regressions for chapter examples and answer keys. Run with core.test.js. */
 'use strict';
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,6 +9,7 @@ const BPE = require('../js/core/bpe');
 const L = require('../js/core/linalg');
 const P = require('../js/core/prob');
 const calculus = require('../js/core/calculus');
+const attention = require('../js/core/attention');
 
 // Ignore display-only markup and spaces. Keep signs, decimal points, and comparison operators.
 const plain = (value) =>
@@ -38,7 +39,7 @@ module.exports = function chapterQuizTests(test) {
   load('course.js');
   const chapters = new Map();
   for (const file of fs.readdirSync(path.join(base, 'chapters'))) {
-    if (/^(?:c9-[23]|c1[0-3]-\d+|appendix-a)\.js$/.test(file)) load('chapters/' + file);
+    if (/^(?:c5-5|c7-2|c8-1|c9-[23]|c1[0-3]-\d+|appendix-a)\.js$/.test(file)) load('chapters/' + file);
   }
   for (const chapter of context.window.CS224N.content.chapters) chapters.set(chapter.id, chapter);
 
@@ -63,6 +64,94 @@ module.exports = function chapterQuizTests(test) {
       );
     });
   }
+
+  test('5.5 WikiSum Table 4: preserve input length, perplexity and ROUGE-L for each model', () => {
+    const topic = chapters.get('c5-5').topics.find((t) => t.id === 'cost');
+    const rows = topic.intuition.split('\n').filter((s) => /^\| (?:seq2seq|Transformer)/.test(s));
+    const results = rows.map((row) => row.split('|').slice(2, -1).map((s) => Number(s.trim().replace(/,/g, ''))));
+    assert.deepEqual(results, [[500, 5.05, 12.7], [500, 2.47, 34.2], [4000, 2.22, 33.6], [7500, 1.90, 38.8]]);
+  });
+  test('7.2 importance weighting reproduces the new probabilities before PPO clipping', () => {
+    const text = plain(chapters.get('c7-2').topics.find((t) => t.id === 'c7-2-t3').intuition);
+    const ratios = [...text.matchAll(/(0\.\d+)\/(0\.\d+)=(\d+(?:\/\d+)?)/g)];
+    assert.equal(ratios.length, 2);
+    const weighted = ratios.map(([, next, old, ratio]) => {
+      const [numerator, denominator = 1] = ratio.split('/').map(Number);
+      assert.equal(numerator / denominator, Number(next) / Number(old));
+      return Number(old) * numerator / denominator;
+    });
+    assert.deepEqual(weighted, [.5, .5]);
+  });
+  test('8.1 counts full attention cells and causal cross-prefix pairs separately', () => {
+    const q = chapters.get('c8-1').quiz.find((q) => q.q.includes('平方项'));
+    const query = Number(captures(q.q, /L_q\s*=\s*(\d+)/)[0]);
+    const prefix = Number(captures(q.q, /L_p\s*=\s*(\d+)/)[0]);
+    const mask = attention.causalMask(query + prefix);
+    const causalPairs = mask.slice(prefix).reduce((count, row) =>
+      count + row.slice(0, prefix).filter(Number.isFinite).length, 0);
+    assert.equal(causalPairs, 22500);
+    const countVisible = (rows) => rows.reduce((n, row) => n + row.filter(Number.isFinite).length, 0);
+    const prefixPairs = countVisible(mask.slice(0, prefix));
+    const queryPairs = countVisible(attention.causalMask(query));
+    const newPairs = countVisible(mask.slice(prefix));
+    assert.equal(prefixPairs, 101475);
+    assert.equal(countVisible(mask), 125250);
+    assert.equal(newPairs, causalPairs + queryPairs);
+    const example = plain(chapters.get('c8-1').topics.find(t => t.id === 'c8-1-t3').example);
+    assert.ok(example.includes(causalPairs + '+' + queryPairs + '=' + newPairs));
+    assert.equal(q.options[q.answer], ((query + prefix) ** 2 / query ** 2) + ' 倍');
+    const explanation = plain(q.explain);
+    assert.ok(explanation.includes('2L_pL_q=' + 2 * causalPairs));
+    assert.ok(explanation.includes('L_pL_q=' + causalPairs));
+  });
+
+  test('10.2 reads KL as the extra log loss on the same outcome distribution', () => {
+    const text = plain(chapters.get('c10-2').topics.find(t => t.id === 'c10-2-t4').intuition);
+    const [pText, qText] = captures(text, /P=\(([\d.,]+)\)、Q=\(([\d.,]+)\)/);
+    const p = numberList(pText), q = numberList(qText);
+    const entropy = P.entropy(p), crossEntropy = P.crossEntropy(p, q);
+    const kl = P.kl(p, q);
+    assert.ok(Math.abs(crossEntropy - entropy - kl) < 1e-12);
+    assert.ok(text.includes(crossEntropy.toFixed(3) + '-' + entropy.toFixed(3) + '\\approx' + kl.toFixed(3)));
+  });
+  test('11.2 distinguishes critic regression error from positive-advantage clipping thresholds', () => {
+    const topics = chapters.get('c11-2').topics;
+    const critic = plain(topics.find(t => t.id === 't11-2-1').intuition);
+    const [estimate, target, loss] = captures(critic, /\(([\d.]+)-([\d.]+)\)\^2=([\d.]+)/).map(Number);
+    assert.ok(Math.abs((estimate - target) ** 2 - loss) < 1e-12);
+
+    const dapo = plain(topics.find(t => t.id === 't11-2-4').intuition);
+    const epsilon = Number(captures(dapo, /\\epsilon=([\d.]+)/)[0]);
+    const [rare, rareThreshold] = captures(dapo, /概率只有([\d.]+)，[^。]*?延伸到([\d.]+)/).map(Number);
+    const [common, commonThreshold] = captures(dapo, /旧概率高达([\d.]+)[^。]*?延伸到([\d.]+)/).map(Number);
+    assert.ok(Math.abs(rare * (1 + epsilon) - rareThreshold) < 1e-12);
+    assert.ok(Math.abs(common * (1 + epsilon) - commonThreshold) < 1e-12);
+  });
+  test('11.2 equal group rewards give zero advantages even when a KL gradient remains', () => {
+    const topic = chapters.get('c11-2').topics.find(t => t.id === 't11-2-2');
+    for (const reward of [0, 1]) {
+      assert.deepEqual(A.advantages(Array(4).fill(reward)).values, [0, 0, 0, 0]);
+    }
+    const kl = (probability) => P.kl([probability, 1 - probability], [.5, .5]);
+    assert.ok(calculus.derivative(kl, .7) > 0);
+    assert.ok(plain(topic.example).includes('\\beta>0的KL惩罚'));
+    assert.doesNotMatch(topic.intuition + topic.example, /不会产生任何有效梯度|对参数更新贡献为/);
+  });
+  test('12.2 uses the actual four translations in L14 p62', () => {
+    const text = plain(chapters.get('c12-2').topics.find(t => t.id === 'c12-2-1').example);
+    const counts = captures(text, /英语(\d+)、法语(\d+)、索马里语(\d+)、泰语(\d+)/).map(Number);
+    assert.deepEqual(counts, A.languageCounts.map(row => row[0]));
+    assert.ok(text.includes(counts[3] + '/' + counts[0] + '\\approx' + (counts[3] / counts[0]).toFixed(2)));
+  });
+  test('13.5 separates doubling SFT from moving reasoning data earlier in FLR Table 4', () => {
+    const paragraph = chapters.get('c13-5').topics.find(t => t.id === 't13-5-4').intuition
+      .split('\n\n').find(s => s.includes('Front-Loading Reasoning'));
+    const text = plain(paragraph);
+    const [base, doubleSFT, earlyData] = [...text.matchAll(/(\d+\.\d+)%/g)].map(m => Number(m[1]));
+    assert.deepEqual([base, doubleSFT, earlyData], [29.92, 34.01, 37.33]);
+    assert.ok(text.includes((doubleSFT - base).toFixed(2) + '个百分点'));
+    assert.ok(text.includes((earlyData - doubleSFT).toFixed(2) + '个百分点'));
+  });
 
   check('c9-2', '候选记忆池', ['[0.00,1.00]', '[2,10]', '[0.20,1.00]'], (stem) => {
     const score = ([r, importance, relevance]) => r + (importance - 2) / 8 + (relevance - 0.2) / 0.8;
@@ -328,8 +417,20 @@ module.exports = function chapterQuizTests(test) {
   check(
     'c13-5',
     '稀有探索词元',
-    ['0.04', '0.2', '0.4'],
-    () => equals((.04 * 1.2).toFixed(3) + '与' + (.04 * 1.4).toFixed(3)),
+    ['0.04', '0.2', '0.4', '代理目标开始变平'],
+    (stem) => {
+      const oldProbability = Number(captures(stem, /旧策略概率为([\d.]+)/)[0]);
+      const epsilons = captures(stem, /\\epsilon_\{\\text\{high\}\}=([\d.]+).*\\epsilon_\{\\text\{high\}\}=([\d.]+)/).map(Number);
+      const goal = (ratio, advantage, upper) => Math.min(
+        ratio * advantage, Math.max(.8, Math.min(1 + upper, ratio)) * advantage,
+      );
+      const thresholds = epsilons.map(upper => {
+        assert.equal(goal(1.5, 1, upper), goal(1 + upper, 1, upper));
+        assert.equal(goal(.5, -1, upper), goal(.8, -1, upper));
+        return (oldProbability * (1 + upper)).toFixed(3);
+      });
+      return equals(thresholds.join('与'));
+    },
   );
   check('c13-5', '单位长度投影梯度向量', ['4条', '正交', '完全相同'], () => {
     // An identity Gram matrix has four equal eigenvalues; constant unit vectors give rank one.

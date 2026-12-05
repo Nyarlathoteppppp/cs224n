@@ -10,7 +10,7 @@
   const SRC = ['il', 'm’', 'a', 'entarté'];
   const TGT_IN = ['<START>', 'he', 'hit', 'me', 'with', 'a', 'pie'];
   const TGT_OUT = ['he', 'hit', 'me', 'with', 'a', 'pie', '<END>'];
-  // test time: a made-up slip at step 5 (“the” for “a”, 课件外) shows that the decoder's own output, right or wrong,
+  // test time: a made-up alternative at step 5 (“the” for “a”, 课件外) shows that the decoder's own output, right or wrong,
   // becomes its next input; at training time the input is always the true word
   const TEST_OUT = ['he', 'hit', 'me', 'with', 'the', 'pie', '<END>'];
   const TEST_IN = ['<START>'].concat(TEST_OUT.slice(0, 6));
@@ -74,14 +74,14 @@
       clear(cap);
       let title, text;
       if (k === 0) { title = '初始状态'; text = '编码器隐状态先初始化为全 0，请点“下一步”。'; }
-      else if (k <= SRC.length) { title = '编码器读取 “' + SRC[k - 1] + '”'; text = '编码器本质上是个 RNN（工程里多用 LSTM），按顺序逐词读入法语。此阶段不生成译词，只不断刷新隐状态。' + (k === SRC.length ? '收完句尾词后，此刻的隐状态便充当整句法语的向量编码。' : ''); }
-      else if (k === SRC.length + 1) { title = '交接点：瓶颈'; text = '编码器末尾的隐状态会直接赋给解码器充当初始状态。整句法语的全部含义都压缩在这一条向量里传递，课件称之为“瓶颈”。'; }
+      else if (k <= SRC.length) { title = '编码器读取 “' + SRC[k - 1] + '”'; text = '编码器本质上是个 RNN（这类早期翻译系统常用 LSTM），按顺序逐词读入法语。此阶段不生成译词，只不断刷新隐状态。' + (k === SRC.length ? '收完句尾词后，此刻的隐状态便充当整句法语的向量编码。' : ''); }
+      else if (k === SRC.length + 1) { title = '交接点：瓶颈'; text = '编码器末尾的隐状态会直接赋给解码器充当初始状态。解码器能用到的源句信息都得经过这条定长向量，细节可能在这里丢失，课件称之为“瓶颈”。'; }
       else {
         const j = k - SRC.length - 2;
         const IN = mode === 'test' ? TEST_IN : TGT_IN, OUT = mode === 'test' ? TEST_OUT : TGT_OUT;
         title = '解码第 ' + (j + 1) + ' 步：读入 “' + IN[j] + '”，' + (mode === 'test' ? '生成' : '监督目标词') + ' “' + OUT[j] + '”';
         text = mode === 'test'
-          ? (j === 0 ? '首步送入代表句首的起始标记 <START>。' : OUT[j - 1] !== TGT_OUT[j - 1] ? '此处喂入上一步模型自产的词，错了也照用：前一步误把 a 写成 the（课件外的示例），当前步只能顺着它继续往下写。' : OUT[j] !== TGT_OUT[j] ? '当前步译错了：本应输出 a，却给出了 the（课件外的示例）。测试阶段看不到标准答案，这个错词随后会被送作下一步的输入。' : '这一步读入上一步模型自己生成的词。') + '解码器本身属于语言模型，由于它的初始状态来自法语编码，因此称为条件语言模型。' + (TGT_OUT[j] === '<END>' ? '输出 <END>，本句翻译完成。' : '')
+          ? (j === 0 ? '首步送入代表句首的起始标记 <START>。' : OUT[j - 1] !== TGT_OUT[j - 1] ? '此处喂入上一步模型自己生成的 the，虽然参考译文在这里用了 a；当前步在 the 后面继续生成。' : OUT[j] !== TGT_OUT[j] ? '当前步生成了 the，与参考译文的 a 不同（课件外的示例）。测试阶段看不到参考译文，下一步将读入 the。是否可用定冠词，还要看上下文。' : '这一步读入上一步模型自己生成的词。') + '解码器本身属于语言模型，由于它的初始状态来自法语编码，因此称为条件语言模型。' + (TGT_OUT[j] === '<END>' ? '输出 <END>，本句翻译完成。' : '')
           : '训练阶段，每步喂入平行语料中的真实英文词（teacher forcing），并在输出端计算损失 J' + (j + 1) + ' = −log P(标准词 “' + TGT_OUT[j] + '”)。' + (j === TGT_IN.length - 1 ? '把这七步的损失求平均，便得到整句的总损失。' : '');
       }
       cap.append(h('div.s2-cap-title', title), h('div.s2-cap-text', text));

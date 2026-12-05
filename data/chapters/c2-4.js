@@ -240,24 +240,6 @@
           takeaway: "形状约定要求梯度与参数保持同形，梯度下降才能直接逐元素相减；每次推完梯度先数一遍维数，维数对不上就一定写错了。"
         }
       ],
-      pitfalls: [
-        {
-          wrong: "求 $\\partial s/\\partial W$ 和 $\\partial s/\\partial b$ 时，各自从头套链式法则重新推一遍",
-          right: "两个链式法则的前两项 $\\frac{\\partial s}{\\partial h}\\frac{\\partial h}{\\partial z}$ 完全相同，**把公共部分 $\\delta$ 算一次，两处直接复用**即可，既省计算又少出错。"
-        },
-        {
-          wrong: "$\\partial s/\\partial W = x\\,\\delta$",
-          right: "形状对不上。$W$ 是 $n\\times m$，按形状约定其梯度也必须是 $n\\times m$，只能把 $n\\times 1$ 的 $\\delta^\\top$ 放左边、$1\\times m$ 的 $x^\\top$ 放右边，写作 $\\delta^\\top x^\\top$（反过来写成 $x\\,\\delta$ 会得到 $m\\times n$）。"
-        },
-        {
-          wrong: "把 $\\delta = u^\\top \\odot f'(z)^\\top$ 当成点积 $u^\\top f'(z)$，算成一个标量",
-          right: "$\\delta = u^\\top \\odot f'(z)^\\top$ 是**逐元素乘**，结果仍是 $n$ 维向量而非单个数字；它来自 $1\\times n$ 行向量 $u^\\top$ 右乘 $n\\times n$ 对角矩阵 $\\operatorname{diag}(f'(z))$。"
-        },
-        {
-          wrong: "以为单个权重 $W_{ij}$ 会同时影响隐藏层的每一个分量 $z_1, \\dots, z_n$",
-          right: "由 $z_k = \\sum_l W_{kl}x_l + b_k$ 可见，$W_{ij}$ 只出现在第 $i$ 个加权和 $z_i$ 里，对其他 $z_k$（$k \\neq i$）没有贡献，因此它对 $s$ 的偏导只有单独一项 $\\delta_i x_j$。"
-        }
-      ],
       quiz: [
         {
           kind: "计算",

@@ -7,6 +7,17 @@
   const C = root.CS224N = root.CS224N || {};
   const { h, texHTML } = C.dom;
 
+  // Older chapters store palette names, while later chapters store the corresponding CSS hex values.
+  const paletteNames = {
+    '#2563eb': 'blue', '#059669': 'green', '#16a34a': 'green', '#d97706': 'amber',
+    '#dc2626': 'red', '#7c3aed': 'purple', '#475569': 'gray', '#64748b': 'gray', '#0891b2': 'teal',
+  };
+  function partColor(part) {
+    const raw = part.color;
+    const name = paletteNames[raw] || raw;
+    return name.startsWith('#') ? name : 'var(--c-' + name + ')';
+  }
+
   function mount(spec) {
     const formula = h('div.fx-formula', { html: texHTML(spec.latex, true) });
     const parts = spec.parts || [];
@@ -18,9 +29,13 @@
 
     function highlight(keys) {
       formula.querySelectorAll('.fx-hl').forEach((n) => { n.classList.remove('fx-hl'); n.style.removeProperty('--fx'); });
-      chips.forEach((c) => c.classList.toggle('active', keys.includes(c.dataset.key)));
+      chips.forEach((chip) => {
+        const active = keys.includes(chip.dataset.key);
+        chip.classList.toggle('active', active);
+        chip.setAttribute('aria-pressed', String(active));
+      });
       keys.forEach((k) => {
-        const color = 'var(--c-' + (partByKey[k] ? partByKey[k].color : 'blue') + ')';
+        const color = partColor(partByKey[k]);
         formula.querySelectorAll('.fx-' + k).forEach((n) => { n.classList.add('fx-hl'); n.style.setProperty('--fx', color); });
       });
     }
@@ -35,18 +50,29 @@
       const st = steps[i];
       highlight(st.keys);
       const names = st.keys.map((k) => partByKey[k]).filter(Boolean)
-        .map((p) => '<span class="fx-tag" style="--fx: var(--c-' + p.color + ')">' + C.md.renderInline(p.label) + '</span>').join(' ');
+        .map((p) => '<span class="fx-tag" style="--fx: ' + partColor(p) + '">' + C.md.renderInline(p.label) + '</span>').join(' ');
       explain.innerHTML = '<div class="fx-step-head">' + names + '</div>' + C.md.render(st.text || '');
       counter.textContent = (i + 1) + ' / ' + steps.length;
     }
     const chips = parts.map((p) => h('button.fx-chip', {
-      type: 'button', dataset: { key: p.key }, style: { '--fx': 'var(--c-' + p.color + ')' },
+      type: 'button', dataset: { key: p.key }, style: { '--fx': partColor(p) },
       onclick: () => {
         const i = steps.findIndex((st) => st.keys.length === 1 && st.keys[0] === p.key);
         if (i >= 0) show(i);
-        else { index = -1; highlight([p.key]); explain.innerHTML = C.md.render(p.text || ''); }
+        else { show(-1); highlight([p.key]); explain.innerHTML = C.md.render(p.text || ''); }
       },
     }, h('span', { html: C.md.renderInline(p.label) })));
+
+    chips.forEach((chip) => {
+      const key = chip.dataset.key;
+      formula.querySelectorAll('.katex-html .fx-' + key).forEach((term) => {
+        term.dataset.fxKey = key;
+        term.addEventListener('click', (event) => {
+          event.stopPropagation();
+          chip.click();
+        });
+      });
+    });
 
     const node = h('div.fx',
       spec.title ? h('div.fx-title', { html: C.md.renderInline(spec.title) }) : null,

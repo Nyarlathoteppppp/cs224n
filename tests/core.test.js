@@ -96,7 +96,7 @@ test('L02 p12: window size 2 around "into" gives problems, turning, banking, cri
   eq(pairs.map((p) => p.offset), [-2, -1, 1, 2]);
 });
 
-test('word2vec naive softmax: gradients = observed − expected and match numerical gradients (N01 p11, A2 Q1)', () => {
+test('word2vec naive softmax: loss gradients = expected − observed and match numerical gradients (N01 p11, A2 Q1)', () => {
   const V = 6, d = 4, o = 2;
   const U = randMat(V, d), vc = randVec(d);
   const r = W2V.naiveSoftmax(vc, o, U);
@@ -206,6 +206,8 @@ test('Chapter 1.5 numbers: row cosines, singular values and 2-D SVD coordinates 
   nearAll(fix(r.reduced[vocab.indexOf('deep')]), [0.788, 0.664], 5e-4);
   nearAll(fix(r.reduced[vocab.indexOf('NLP')]), [0.841, 0.787], 5e-4);
   near(Math.log(8), 2.079, 5e-4);
+  // GloVe, Table 1: conditional probabilities for water near ice versus steam.
+  near(0.0030 / 0.0022, 1.36, 0.005);
 });
 
 test('L02 p39: analogy man : woman :: king : ? on toy vectors, input words excluded', () => {
@@ -225,7 +227,12 @@ test('Chapter 1.6 numbers: toy analogy ranking with and without the input words;
   near(cos('man'), 0.985, 5e-4); near(cos('king'), 0.973, 5e-4);
   ok(cos('man') > cos('boy') && cos('king') > cos('boy'), 'inputs crowd the top when not excluded');
   const pearson = (x, y) => { const mx = P.mean(x), my = P.mean(y); let a = 0, b = 0, c = 0; x.forEach((_, i) => { a += (x[i] - mx) * (y[i] - my); b += (x[i] - mx) ** 2; c += (y[i] - my) ** 2; }); return a / Math.sqrt(b * c); };
-  near(pearson([7.35, 7.46, 5.77, 0.92], [0.8, 0.7, 0.5, 0.1]), 0.979, 5e-4);
+  const human = [7.35, 7.46, 5.77, 0.92], model = [0.8, 0.7, 0.5, 0.1];
+  const correlation = pearson(human, model);
+  near(correlation, 0.979, 5e-4);
+  near(pearson(human, model.map(value => 10 * value + 3)), correlation, 1e-12);
+  near(pearson(human, model.map(value => -value)), -correlation, 1e-12);
+  ok(Number.isNaN(pearson(human, [2, 2, 2, 2])), 'constant ratings have zero variance');
   near(pearson([7.35, 7.46, 5.77, 0.92], [0.1, 0.5, 0.7, 0.8]), -0.718, 5e-4);
 });
 
@@ -404,6 +411,15 @@ test('Chapter 2.6 numbers: momentum averages, Xavier ranges, exponential decay, 
   nearAll(moves, [0.01, 0.0135, 0.0157], 5e-5, 'm and v start at 0: the first step is exactly α, the next two a bit larger');
   nearAll(ts, [-0.3, -0.003], 1e-12);
   nearAll(ta, [-0.039, -0.039], 5e-4);
+});
+
+test('Chapter 2.6: AdaGrad accumulates squared gradients and scales the second update', () => {
+  const first = OPT.adagrad({}, [0], [2], 1);
+  const second = OPT.adagrad(first.state, first.theta, [2], 1);
+  near(first.state.cache[0], 4, 1e-12);
+  near(second.state.cache[0], 8, 1e-12);
+  near(-first.theta[0], 1, 1e-8);
+  near(first.theta[0] - second.theta[0], 0.707, 5e-4);
 });
 
 test('A2 Q2: momentum and Adam follow the handout equations; dropout keeps the expectation', () => {

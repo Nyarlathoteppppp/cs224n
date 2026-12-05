@@ -77,7 +77,9 @@ tools/fetch_reference.sh all # 把官方材料下载到 reference/（不进仓�
 
 写作上的约定（术语第一次出现写成“中文（English）”、不默认读者懂没学过的东西、每个数字都要能复现等）见 `CLAUDE.md`。
 
-本轮的逐章自学检查、全站离线验收与数值勘误见 [2026-12-05 审查记录](docs/reviews/2026-12-05-selfstudy.md)。
+全书辨析如何融入正文、原课件与教材的交叉核对，以及最新离线验证，见[全书验收记录](docs/reviews/2026-12-06-full-course.md)。
+
+上一轮的逐章自学检查、全站离线验收与数值勘误见 [2026-12-05 审查记录](docs/reviews/2026-12-05-selfstudy.md)。
 
 第 0–5 部分的可视化事实核对、修复和浏览器回归方法见 [2026-10-15 审查记录](docs/reviews/2026-10-15-visualizations.md)。上轮的三条 [可视化审查经验](可视化技巧/经验/claude-cs224n.md) 也已收录到仓库。
 

@@ -13,7 +13,7 @@ Later chapters (part 3 onwards) follow the same pattern as they get written; `CO
 
 ## What to look for
 For each chapter you are given, read every field (hook, background, usedIn, goals, prereq, topics: question,
-intuition, formulas[].parts[].label/text, math, example, story, takeaway; compare; pitfalls; quiz q/options/explain/why;
+intuition, formulas[].parts[].label/text, math, example, story, takeaway; compare; quiz q/options/explain/why;
 takeaways). Report every place where the reader would need something they have not been taught yet:
 
 1. A term, name or abbreviation used without explanation (Chinese or English), e.g. 参数, 泛化, logistic 回归, NER.

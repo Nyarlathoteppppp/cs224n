@@ -52,10 +52,17 @@
     const out = h('div.ng-out'), note = h('div.ng-note');
     const sCtx = slider('count(students opened their)', { min: 0, max: 1000, step: 10, value: ctx, format: String, onInput: (v) => { ctx = v; clamp(); render(); } });
     const sBooks = slider('count(… books)', { min: 0, max: 1000, step: 10, value: books, format: String, onInput: (v) => { books = v; clamp(); render(); } });
-    const sExams = slider('count(… exams)', { min: 0, max: 1000, step: 10, value: exams, format: String, onInput: (v) => { exams = v; clamp(); render(); } });
-    function clamp() {   // a continuation can't be seen more often than its context
-      if (books > ctx) { books = ctx; sBooks.set(books); }
-      if (exams > ctx - books) { exams = Math.max(0, ctx - books); sExams.set(exams); }
+    const sExams = slider('count(… exams)', { min: 0, max: 1000, step: 10, value: exams, format: String, onInput: (v) => { exams = v; clamp(true); render(); } });
+    function clamp(preferExams = false) {
+      if (preferExams) {
+        exams = Math.min(ctx, exams);
+        books = Math.min(books, ctx - exams);
+      } else {
+        books = Math.min(ctx, books);
+        exams = Math.min(exams, ctx - books);
+      }
+      sBooks.set(books);
+      sExams.set(exams);
     }
     const reset = button('恢复课件的数', () => { ctx = 1000; books = 400; exams = 100; sCtx.set(ctx); sBooks.set(books); sExams.set(exams); render(); });
     const pane = h('div.ng-pane',

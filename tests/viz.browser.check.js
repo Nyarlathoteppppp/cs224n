@@ -132,6 +132,26 @@ const { chromium } = require('playwright-core');
     assert.equal(await countPane.locator('table').count(), 0);
     assert.deepEqual(await countPane.locator('.ng-val').allTextContents(), ['0.400', '0.100', '0.500']);
 
+    const countSliders = countPane.locator('input[type=range]');
+    await countSliders.nth(2).fill('1000');
+    assert.deepEqual(await countPane.locator('.ng-val').allTextContents(), ['0.000', '1.000', '0.000']);
+    await countSliders.nth(1).fill('700');
+    assert.deepEqual(await countPane.locator('.ng-val').allTextContents(), ['0.700', '0.300', '0.000']);
+
+    await mount(refs.find(r => r.id === 'exp-log'));
+    const expPlot = page.locator('svg[aria-label="y = exp(x) 的曲线"]');
+    const point = await expPlot.locator('.el-dot').boundingBox();
+    const end = await expPlot.evaluate(svg => {
+      const p = new DOMPoint(330, 80).matrixTransform(svg.getScreenCTM());
+      return { x: p.x, y: p.y };
+    });
+    await page.mouse.move(point.x + point.width / 2, point.y + point.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(end.x, end.y);
+    await page.mouse.up();
+    assert.equal(await page.getByRole('slider', { name: '分数 x' }).inputValue(), '3');
+    assert.match(await expPlot.locator('.el-val').textContent(), /20.09/);
+
     await mount(refs.find(r => r.id === 'agent-loop'));
     for (let i = 1; i < 6; i++) await page.locator('[data-action=next]').click();
     assert.equal(await page.locator('.adv-trace li').count(), 6);
@@ -360,6 +380,68 @@ const { chromium } = require('playwright-core');
     await mount(refs.find((r) => r.id === 'transformer-block'));
     await page.locator('.tb-box.is-ff').press('Space');
     assert.equal(await page.locator('.tb-box.is-ff.is-sel:focus').count(), 1);
+
+    for (const [name, length] of [['编码器', 5], ['编码器-解码器', 13], ['解码器', 6]]) {
+      await page.getByRole('radio', { name, exact: true }).click();
+      const controls = page.locator('.tb-steps');
+      for (let i = 0; i < length; i++) {
+        await controls.getByRole('button', { name: '下一步' }).click();
+        assert.equal(await page.locator('.tb-box[aria-pressed=true]').count(), 1);
+        assert.equal(await controls.locator('output').innerText(), '步骤 ' + (i + 1) + ' / ' + length);
+        assert.equal(await page.locator('.tb-cross.is-active').count(), Number(length === 13 && i === 8));
+      }
+      assert.ok(await controls.getByRole('button', { name: '下一步' }).isDisabled());
+      await controls.getByRole('button', { name: '上一步' }).click();
+      assert.equal(await page.locator('.tb-box.is-sel').count(), 1);
+      await controls.getByRole('button', { name: '重置' }).click();
+      assert.equal(await page.locator('.tb-box.is-sel').count(), 0);
+    }
+
+    const shapeRefs = refs.filter(r => r.id === 'shape-check');
+    await mount(shapeRefs.find(r => r.chapter === 'c2-3'));
+    await page.locator('#viz-check input[type=range]').nth(0).fill('4');
+    await page.locator('#viz-check input[type=range]').nth(1).fill('5');
+    assert.deepEqual(await page.locator('.sc-shape').allTextContents(), ['4 × 5', '5 × 1', '4 × 1', '4 × 5', '1 × 4']);
+    assert.equal(await page.locator('.sc-cell').count(), 0);
+    await mount(shapeRefs.find(r => r.chapter === 'c2-4'));
+    await page.locator('#viz-check input[type=range]').nth(1).fill('5');
+    await page.locator('.sc-cell').last().click();
+    assert.match(await page.locator('.sc-note').innerText(), /−0\.086 × 3 ≈ −0\.26/);
+
+    // Restore the chapter shell hidden by the isolated experiment mounts.
+    await page.reload();
+    // Recaps start at the step named in the summary and play only on request.
+    for (const [chapter, ident, index] of [
+      ['c5-4', 'transformer-assemble', 2], ['c5-5', 'transformer-assemble', 3],
+      ['c6-3', 'three-pretrainings', 1], ['c7-1', 'rlhf-pipeline', 1],
+    ]) {
+      await page.goto((process.env.CS224N_BASE_URL || 'http://127.0.0.1:8224/') + '#/c/' + chapter);
+      const recap = page.locator('details.lesson-film-recap').filter({ has: page.locator('[data-lesson-video="' + ident + '"]') });
+      await recap.locator('summary').click();
+      const movie = recap.locator('video');
+      const start = await page.evaluate(([id, i]) => CS224N.content.videos[id].steps[i].start, [ident, index]);
+      await page.waitForFunction(({ id, start }) => {
+        const video = document.querySelector('[data-lesson-video="' + id + '"] video');
+        return video && !video.seeking && video.readyState >= 2 && Math.abs(video.currentTime - start) < 0.1;
+      }, { id: ident, start });
+      assert.ok(await movie.evaluate(v => v.paused));
+      assert.equal(await recap.locator('button').nth(index).getAttribute('aria-current'), 'step');
+    }
+
+    // A later chapter uses literal hex colors. A selected term must visibly use the current theme.
+    await page.goto((process.env.CS224N_BASE_URL || 'http://127.0.0.1:8224/') + '#/c/c5-6');
+    const formula = page.locator('.fx').filter({ has: page.locator('[data-fx-key="data"]') }).last();
+    for (const theme of ['light', 'dark']) {
+      if ((await page.locator('html').getAttribute('data-theme') === 'dark') !== (theme === 'dark')) await page.locator('#theme-toggle').click();
+      const term = formula.locator('[data-fx-key="data"]').first();
+      await term.click();
+      assert.equal(await formula.locator('button[data-key="data"]').getAttribute('aria-pressed'), 'true');
+      assert.ok(await term.evaluate(e => getComputedStyle(e).boxShadow !== 'none'));
+      assert.ok((await formula.locator('.fx-explain').innerText()).trim().length > 0);
+      await formula.locator('button.ghost').click();
+      assert.equal(await formula.locator('[aria-pressed="true"]').count(), 0);
+    }
+    await page.locator('#theme-toggle').click();
 
     // Exercise the mobile control in a real chapter instead of the fixed 800px test mount.
     await page.setViewportSize({ width: 375, height: 850 });

@@ -60,6 +60,27 @@
       txt.style.textAnchor = left ? 'start' : 'end';
       txt.textContent = text;
     };
+    // The range input remains available for keyboard use and mirrors every drag.
+    svg.bindSlider = (control) => {
+      let pointer = null;
+      function update(event) {
+        const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+        const fraction = (point.x - P.l) / (W - P.l - P.r);
+        control.input.value = xd[0] + fraction * (xd[1] - xd[0]);
+        control.input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      dot.classList.add('el-draggable');
+      svg.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0 || pointer !== null) return;
+        pointer = event.pointerId;
+        svg.setPointerCapture(pointer);
+        update(event);
+      });
+      svg.addEventListener('pointermove', (event) => {
+        if (event.pointerId === pointer) update(event);
+      });
+      svg.addEventListener('lostpointercapture', () => { pointer = null; });
+    };
     return svg;
   }
 
@@ -83,12 +104,14 @@
     let x = 1;
     const expPlot = plot({ fn: Math.exp, xd: [-4, 3], yd: [0, 20], label: 'y = exp(x) 的曲线', cls: 'exp', xname: '分数 x', yname: 'exp(x)', readAt: 'left' });
     const sX = slider('分数 x', { min: -4, max: 3, step: 0.1, value: x, format: (v) => v.toFixed(1).replace('-', '−'), onInput: (v) => { x = v; renderExp(); } });
+    expPlot.bindSlider(sX);
     function renderExp() { expPlot.place(x, 'exp(' + x.toFixed(1).replace('-', '−') + ') = ' + sci(Math.exp(x))); }
 
     /* 3. −log p as a penalty */
     let q = 0.5;
     const nlPlot = plot({ fn: (v) => -Math.log(v), xd: [0, 1], yd: [0, 5], label: 'y = −log p 的曲线', cls: 'nll', xname: '概率 p', yname: '−log p', readAt: 'right' });
     const sQ = slider('正确答案的概率 p', { min: 0.01, max: 1, step: 0.01, value: q, format: (v) => v.toFixed(2), onInput: (v) => { q = v; renderNll(); } });
+    nlPlot.bindSlider(sQ);
     function renderNll() { nlPlot.place(q, '−log ' + q.toFixed(2) + ' = ' + f3(-Math.log(q) + 0)); }
 
     el.append(

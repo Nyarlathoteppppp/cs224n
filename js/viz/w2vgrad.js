@@ -1,4 +1,4 @@
-/* 梯度 = 观察到的 − 期望的：a 2-D toy (课件外) with the chapter's five outside vectors. Drag v_c or take SGD steps;
+/* 负损失梯度 = 观察到的 − 期望的：a 2-D toy (课件外) with the chapter's five outside vectors. Drag v_c or take SGD steps;
  * the expected vector Σ P(x|c) u_x and the step α(u_o − expected) are recomputed with js/core/word2vec.js. */
 (function (root) {
   'use strict';

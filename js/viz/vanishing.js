@@ -33,7 +33,7 @@
   function mount(el) {
     let mode = 'beta', beta = 0.5, scale = 1, gLen = 12, thr = 5;
     const W = 760, H = 250, base = 200, x0 = 70, step = 54;
-    const legend = h('div.vg-legend', h('span.vg-key'), '适中　', h('span.vg-key.is-tiny'), '低于 0.001：梯度近乎为零　', h('span.vg-key.is-huge'), '超过 1000：发生梯度爆炸');
+    const legend = h('div.vg-legend', h('span.vg-key'), '适中　', h('span.vg-key.is-tiny'), '低于 0.001：梯度近乎为零　', h('span.vg-key.is-huge'), '超过 1000：比末步放大逾千倍');
     const svg = s('svg', { class: 'viz-svg vg-svg', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': '梯度往回传时每一步的大小' });
     const note = h('div.vg-note');
     const sb = slider('每一步乘的系数 β', { min: 0.3, max: 1.6, step: 0.05, value: beta, format: (v) => fmt(v, 2), onInput: (v) => { beta = v; render(); } });
@@ -111,7 +111,7 @@
       clipSvg.append(s('circle', { cx, cy, r: 3, class: 'vg-origin' }));
       clear(clipNote);
       clipNote.append(r.clipped
-        ? h('span', 'g = [' + fmt(g[0], 2) + ', ' + fmt(g[1], 2) + ']，‖g‖ = ' + fmt(r.norm, 1) + ' ≥ 阈值 ' + thr + '：将其乘以 ' + thr + ' / ' + fmt(r.norm, 1) + ' = ' + fmt(thr / r.norm, 3) + '，保持方向不变，把长度压回 ' + thr + '（绿色）：[' + fmt(r.grad[0], 2) + ', ' + fmt(r.grad[1], 2) + ']。更新方向没变，只是这一步迈出的幅度收小了。')
+        ? h('span', 'g = [' + fmt(g[0], 2) + ', ' + fmt(g[1], 2) + ']，‖g‖ = ' + fmt(r.norm, 1) + ' ≥ 阈值 ' + thr + '：将其乘以 ' + thr + ' / ' + fmt(r.norm, 1) + ' = ' + fmt(thr / r.norm, 3) + '，保持方向不变，把长度压回 ' + thr + '（绿色）：[' + fmt(r.grad[0], 2) + ', ' + fmt(r.grad[1], 2) + ']。缩放倍数为 1 时，长度保持原值。')
         : h('span', '‖g‖ = ' + fmt(r.norm, 1) + ' 低于阈值 ' + thr + '：保持原梯度不变。'));
     }
     render(); renderClip();

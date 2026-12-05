@@ -8,7 +8,7 @@
     return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
   }
 
-  function mount(id, lesson) {
+  function mount(id, lesson, initialStep = 0) {
     const movie = h('video.lesson-film', {
       controls: true, playsinline: true, preload: 'metadata',
       poster: lesson.poster, src: lesson.src, 'aria-label': lesson.title
@@ -17,6 +17,7 @@
     let active = -1;
     let selectedEnd = null;
     let pending = null;
+    let initialSeek = initialStep;
     const steps = lesson.steps;
 
     function show(index) {
@@ -58,8 +59,12 @@
       type: 'button', onclick: () => playStep(index),
       'aria-label': step.label + ' · ' + clock(step.start)
     }, h('span.lesson-film-time', clock(step.start)), h('span', step.label)));
-    show(0);
-    movie.addEventListener('loadedmetadata', () => { if (pending !== null) playStep(pending); });
+    show(initialStep);
+    movie.addEventListener('loadedmetadata', () => {
+      if (pending !== null) playStep(pending);
+      else if (initialSeek > 0) movie.currentTime = steps[initialSeek].start;
+      initialSeek = 0;
+    });
     movie.addEventListener('timeupdate', sync);
     // A native scrub or play gesture returns control to the full-length video.
     ['pointerdown', 'keydown'].forEach(event => movie.addEventListener(event, () => { selectedEnd = null; }));

@@ -25,7 +25,7 @@
   }
 
   /** Naive-softmax loss J = −log P(o|c) with P(o|c) = exp(u_oᵀv_c) / Σ_w exp(u_wᵀv_c)   (L02 p15; A2 eq. 1–2).
-   * gradCenter = −u_o + Σ_x P(x|c) u_x: "observed minus expected" (N01 p11), returned with the sign of ∂J/∂v_c.
+   * gradCenter = −u_o + Σ_x P(x|c) u_x: "expected minus observed" (N01 p11), returned with the sign of ∂J/∂v_c.
    * gradOutside row w = (P(w|c) − [w = o]) v_c. */
   function naiveSoftmax(vc, o, U) {
     const scores = U.map((u) => L.dot(u, vc));

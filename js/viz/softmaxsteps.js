@@ -17,20 +17,34 @@
     const foot = h('p.viz-note');
     el.append(h('p.viz-note', '设中心词为 into，且词表仅含这 5 个词。初始值沿用上表那 5 个虚构点积（属课件外示例），你可以随意拖动滑块观察变化。'), h('div.sm-sliders', sliders), h('div.sm-cols', cols), foot);
 
-    function bars(col, values, scale, signed, digits, cls) {
-      const box = col.querySelector('.sm-bars');
-      box.innerHTML = '';
-      values.forEach((v, i) => {
-        const width = Math.min(100, Math.abs(v) / scale * (signed ? 50 : 100));
-        const bar = h('span.sm-bar' + (v < 0 ? '.neg' : '') + (cls ? '.' + cls : ''), { style: signed ? { width: width + '%', [v < 0 ? 'right' : 'left']: '50%' } : { width: width + '%', left: '0' } });
-        box.append(h('div.sm-row', h('span.sm-word', WORDS[i]), h('span.sm-track' + (signed ? '.signed' : ''), bar), h('span.sm-val', f(v, digits))));
+    // Keep each bar mounted as its value changes so the transition between states is visible.
+    function makeBars(column, signed, type) {
+      const box = column.querySelector('.sm-bars');
+      return WORDS.map((word) => {
+        const bar = h('span.sm-bar' + type);
+        const value = h('span.sm-val');
+        box.append(h('div.sm-row', h('span.sm-word', word), h('span.sm-track' + (signed ? '.signed' : ''), bar), value));
+        return { bar, value };
+      });
+    }
+    const scores = makeBars(cols[0], true, '');
+    const exponentials = makeBars(cols[1], false, '.exp');
+    const probabilities = makeBars(cols[2], false, '.prob');
+    function update(rows, values, scale, signed, digits) {
+      rows.forEach(({ bar, value }, i) => {
+        const v = values[i], negative = signed && v < 0;
+        bar.classList.toggle('neg', negative);
+        bar.style.left = negative ? 'auto' : signed ? '50%' : '0';
+        bar.style.right = negative ? '50%' : 'auto';
+        bar.style.width = Math.min(100, Math.abs(v) / scale * (signed ? 50 : 100)) + '%';
+        value.textContent = f(v, digits);
       });
     }
     function render() {
       const ex = s.map(Math.exp), total = ex.reduce((a, b) => a + b, 0), p = P.softmax(s);
-      bars(cols[0], s, 3, true, 2);
-      bars(cols[1], ex, Math.max(...ex), false, 3, 'exp');
-      bars(cols[2], p, 1, false, 3, 'prob');
+      update(scores, s, 3, true, 2);
+      update(exponentials, ex, Math.max(...ex), false, 3);
+      update(probabilities, p, 1, false, 3);
       const top = p.indexOf(Math.max(...p));
       foot.textContent = 'exp 总和 = ' + f(total, 3) + '，概率总和 = ' + f(p.reduce((a, b) => a + b, 0), 3) + '。概率最高的是 ' + WORDS[top] + '（' + f(p[top], 3) + '）；分数最低项仍有 ' + f(Math.min(...p), 3) + '。';
     }

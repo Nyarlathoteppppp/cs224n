@@ -151,12 +151,6 @@
       t.takeaway ? h('div.takeaway', h('span.takeaway-label', '一句话记住'), h('span', { html: inline(t.takeaway) })) : null);
   }
 
-  function renderPitfalls(list) {
-    return h('div.pitfalls', list.map((p) => h('div.pitfall',
-      h('div.pitfall-wrong', h('span.pitfall-tag', '误区'), h('span', { html: inline(p.wrong) })),
-      h('div.pitfall-right', h('span.pitfall-tag', '正解'), h('div', { html: md(p.right) })))));
-  }
-
   function prereqBox(c) {
     if (!c.prereq || !c.prereq.length) return null;
     return h('div.prereq',
@@ -193,7 +187,6 @@
     const topics = c.topics || [];
     const endParts = [
       c.compare ? { id: 'compare', label: '比较' } : null,
-      (c.pitfalls || []).length ? { id: 'pitfalls', label: '常见误区' } : null,
       quizOf(c).length ? { id: 'quiz', label: '小测' } : null,
       (c.takeaways || []).length ? { id: 'summary', label: '本章小结' } : null,
     ].filter(Boolean);
@@ -235,7 +228,6 @@
       flowbar,
       topics.map((t, k) => renderTopic(c, t, labels[k])),
       c.compare ? h('section.ch-part#end-compare', { dataset: { flow: 'end-compare' } }, h('h2', '比较'), prose(c.compare)) : null,
-      (c.pitfalls || []).length ? h('section.ch-part#end-pitfalls', { dataset: { flow: 'end-pitfalls' } }, h('h2', '常见误区'), renderPitfalls(c.pitfalls)) : null,
       quizOf(c).length ? h('section.ch-part#end-quiz', { dataset: { flow: 'end-quiz' } }, h('h2', '小测'), C.quiz.mount(quizOf(c), c.id)) : null,
       (c.takeaways || []).length ? h('section.ch-part#end-summary', { dataset: { flow: 'end-summary' } }, h('h2', '本章小结'),
         h('ol.summary-list', c.takeaways.map((t) => h('li', { html: inline(t) })))) : null,

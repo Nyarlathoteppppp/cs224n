@@ -115,7 +115,7 @@ content.chapters.forEach((c) => {
     if (p.here && !topicIds.has(p.here)) bad(where, 'prereq points to unknown topic ' + p.here);
     if (p.here && !(c.topics.find((t) => t.id === p.here) || {}).remedial) warn(where, 'prereq "' + p.text + '" points to a topic that is not marked remedial');
   });
-  (c.pitfalls || []).forEach((p, i) => { checkMath(where + '.pitfalls[' + i + ']', p.wrong); checkMath(where + '.pitfalls[' + i + ']', p.right); });
+  if (Object.hasOwn(c, 'pitfalls')) bad(where, 'integrate misconceptions into their corresponding topic');
   (c.quiz || []).forEach((q, i) => {
     const qw = where + '.quiz[' + i + ']';
     const type = q.type || (Array.isArray(q.answer) ? 'multi' : typeof q.answer === 'number' && !q.options ? 'numeric' : 'single');
@@ -152,7 +152,6 @@ function chapterText(c) {
     out.push(t.math, t.example, t.extra, t.story, t.takeaway);
   });
   out.push(c.compare);
-  (c.pitfalls || []).forEach((p) => out.push(p.wrong, p.right));
   (c.quiz || []).forEach((q) => out.push(q.q, q.explain));
   return out.concat(c.takeaways || []).filter((x) => typeof x === 'string').join('\n')
     .replace(/```[\s\S]*?```/g, ' ').replace(/\$\$[\s\S]+?\$\$/g, ' ').replace(/\$[^\n$]+?\$/g, ' ');
