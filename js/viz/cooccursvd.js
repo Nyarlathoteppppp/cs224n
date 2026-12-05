@@ -61,9 +61,13 @@
       const { reduced, sigma } = CO.truncatedSVD(X, 2);
       const W = 520, H = 300, P = 36;
       const xs = reduced.map((r) => r[0]), ys = reduced.map((r) => r[1]);
-      const pad = (a) => { const lo = Math.min(...a, 0), hi = Math.max(...a, 0), d = (hi - lo) * 0.15 || 1; return [lo - d, hi + d]; };
-      const xd = pad(xs), yd = pad(ys);
-      const X_ = (v) => P + (v - xd[0]) / (xd[1] - xd[0]) * (W - 2 * P), Y_ = (v) => H - P - (v - yd[0]) / (yd[1] - yd[0]) * (H - 2 * P);
+      const xmin = Math.min(0, ...xs), xmax = Math.max(0, ...xs);
+      const ymin = Math.min(0, ...ys), ymax = Math.max(0, ...ys);
+      // Both axes measure the same embedding units. Independently filling the two
+      // sides of the SVG would change distances, angles and even nearest neighbours.
+      const scale = Math.min((W - 2 * P) / (xmax - xmin), (H - 2 * P) / (ymax - ymin));
+      const X_ = (v) => W / 2 + (v - (xmin + xmax) / 2) * scale;
+      const Y_ = (v) => H / 2 - (v - (ymin + ymax) / 2) * scale;
       // each label tries above-right, below-right, above-left, below-left of its point, and takes the first spot
       // that covers neither an earlier label nor any other point
       const pts = reduced.map((r) => [X_(r[0]), Y_(r[1])]), boxes = [], labs = [];

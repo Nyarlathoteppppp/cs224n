@@ -131,7 +131,7 @@ def chain(b,k):
             b.arrow('a'+str(i),(x+.90,.66),(x+.56,.66),AMBER if i<=n else MUTED)
         if i<=n:
             b.text('p'+str(i),'1' if i==0 else f'1/{2**i}',x,-.09,AMBER,21,1.16)
-    b.math(r'g_{t-'+str(n)+r'}=(0.5)^{'+str(n)+r'}\cdot 1='+str(round(.5**n,5)))
+    b.math(r'g_{t-'+str(n)+r'}=(0.5)^{'+str(n)+r'}\cdot 1='+str(0.5**n))
 
 
 def lstm(b,k):

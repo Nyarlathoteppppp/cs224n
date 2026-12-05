@@ -119,6 +119,61 @@ const { chromium } = require('playwright-core');
     }
 
     // Check quantities through the same controls used by readers, including defined limits.
+    await mount(refs.find(r => r.id === 'slope-descent' && r.props.mode === 'slope'));
+    const xControl = page.locator('#viz-check input[type=range]');
+    await xControl.fill('0');
+    assert.match(await page.locator('.sd-read').innerText(), /精确值为 0\.000001/);
+    await xControl.fill('4.5');
+    assert.ok(await page.locator('.sd-rise').evaluate(path => {
+      const triangle = path.getBBox(), plot = path.ownerSVGElement.querySelector('clipPath rect').getBBox();
+      return triangle.x >= plot.x && triangle.y >= plot.y &&
+        triangle.x + triangle.width <= plot.x + plot.width + 0.01 &&
+        triangle.y + triangle.height <= plot.y + plot.height + 0.01;
+    }));
+
+    // In either window the SVG must preserve the Euclidean geometry of the displayed word vectors.
+    await mount(refs.find(r => r.id === 'cooccur-svd'));
+    const svd = page.locator('#viz-check');
+    for (const windowSize of [1, 2]) {
+      await svd.getByRole('radio').nth(windowSize - 1).click();
+      await svd.getByRole('button', { name: '全部数完' }).click();
+      const points = await svd.locator('.cs-svg .cs-pt').evaluateAll(circles => circles.map(c => {
+        const label = c.parentElement.querySelector('title').textContent;
+        const coords = label.slice(label.indexOf('(') + 1, -1).split(',').map(Number);
+        return { coords, x: c.cx.baseVal.value, y: c.cy.baseVal.value };
+      }));
+      assert.equal(points.length, 8);
+      const origin = points[0], end = points[1];
+      const unit = (origin.y - end.y) / (end.coords[1] - origin.coords[1]);
+      assert.ok(unit > 0);
+      for (const p of points) {
+        // Tooltips round coordinates to three decimal places.
+        assert.ok(Math.abs((p.x - origin.x) / unit - (p.coords[0] - origin.coords[0])) < 0.003);
+        assert.ok(Math.abs((origin.y - p.y) / unit - (p.coords[1] - origin.coords[1])) < 0.003);
+      }
+    }
+
+    await mount(refs.find(r => r.id === 'softmax'));
+    const scores = page.locator('#viz-check input[type=range]');
+    for (const slider of await scores.all()) await slider.fill('0');
+    assert.match(await page.locator('#viz-check').innerText(), /banking、crises、problems、the、zebra 并列最高（0\.200）/);
+
+    await mount(refs.find(r => r.id === 'optimizers'));
+    await page.getByRole('slider', { name: '动量的 β₁' }).fill('0');
+    assert.equal(await page.locator('.op-path.mom').getAttribute('points'), await page.locator('.op-path.sgd').getAttribute('points'));
+    assert.match(await page.locator('.op-status').innerText(), /轨迹与 SGD 完全重合/);
+
+    await mount(refs.find(r => r.id === 'soft-lookup'));
+    await page.locator('#viz-check input[type=range]').fill('8');
+    const softWeights = await page.locator('.sl-w').allTextContents();
+    assert.equal(softWeights.length, 5);
+    assert.ok(softWeights.every(text => Number(text) > 0 && Number(text) < 1));
+    assert.match(await page.locator('.sl-sum').last().textContent(), /\[0\.4997, 0\.4988\]/);
+
+    await mount(refs.find(r => r.id === 'perplexity'));
+    for (const slider of await page.locator('#viz-check input[type=range]:visible').all()) await slider.fill('1');
+    assert.equal(await page.locator('.pp-die b').textContent(), '1.0');
+
     // A never-seen history has no raw estimate. Smoothing and backing off yield different distributions.
     await mount(refs.find(r => r.id === 'ngram'));
     const countPane = page.locator('#viz-check .ng-pane');

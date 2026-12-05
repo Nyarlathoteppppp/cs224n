@@ -52,15 +52,17 @@
       tangent.setAttribute('x1', X(x - span)); tangent.setAttribute('y1', Y(y - m * span));
       tangent.setAttribute('x2', X(x + span)); tangent.setAttribute('y2', Y(y + m * span));
       dot.setAttribute('cx', X(x)); dot.setAttribute('cy', Y(y));
-      /* a "step 1 to the right, rise = slope" triangle on the tangent, drawn at a readable size */
+      /* Keep the half-unit triangle on the visible part of the tangent. */
       const run = 0.5;
-      rise.setAttribute('d', 'M' + X(x) + ',' + Y(y) + ' H' + X(x + run) + ' V' + Y(y + m * run));
+      const endsAtDot = x + run > xd[1] || y + m * run > yd[1];
+      const startX = endsAtDot ? x - run : x, startY = endsAtDot ? y - m * run : y;
+      rise.setAttribute('d', 'M' + X(startX) + ',' + Y(startY) + ' H' + X(startX + run) + ' V' + Y(startY + m * run));
       // the caption sits in the empty top-left corner: next to the triangle it would run off the right edge at x = 4
       riseText.setAttribute('x', X(-2.1)); riseText.setAttribute('y', P.t + 14);
       riseText.textContent = '切线小三角：向右 0.5，上升 ' + fmt(m * run, 2);
       const xs = x < 0 ? '(' + fmt(x, 1) + ')' : fmt(x, 1);
       read.innerHTML = '切线斜率 <b>f′(' + fmt(x, 1) + ') = 3 × ' + xs + '² = ' + fmt(m, 2) + '</b>。输入多出 0.01 时，输出约增 ' +
-        fmt(m, 2) + ' × 0.01 = <b>' + fmt(m * 0.01, 4) + '</b>（精确值为 ' + fmt(f(x + 0.01) - y, 4) + '）。';
+        fmt(m, 2) + ' × 0.01 = <b>' + fmt(m * 0.01, 4) + '</b>（精确值为 ' + fmt(f(x + 0.01) - y, 6) + '）。';
     }
     render();
   }

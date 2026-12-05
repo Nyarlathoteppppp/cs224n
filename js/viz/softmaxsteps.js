@@ -15,7 +15,7 @@
     const sliders = WORDS.map((w, i) => slider(w, { min: -3, max: 3, step: 0.05, value: s[i], format: (v) => f(v, 2), onInput: (v) => { s[i] = v; render(); } }));
     const cols = ['① 点积得分', '② 取 exp（最大条占满格）', '③ 除以总和得概率（满格为 1）'].map((t) => h('div.sm-col', h('div.sm-head', t), h('div.sm-bars')));
     const foot = h('p.viz-note');
-    el.append(h('p.viz-note', '设中心词为 into，且词表仅含这 5 个词。初始值沿用上表那 5 个虚构点积（属课件外示例），你可以随意拖动滑块观察变化。'), h('div.sm-sliders', sliders), h('div.sm-cols', cols), foot);
+    el.append(h('p.viz-note', '设中心词为 into，这里只对五个候选上下文词做归一化。初始值沿用上表的五个示例点积（课件外），你可以拖动滑块观察变化。'), h('div.sm-sliders', sliders), h('div.sm-cols', cols), foot);
 
     // Keep each bar mounted as its value changes so the transition between states is visible.
     function makeBars(column, signed, type) {
@@ -45,8 +45,9 @@
       update(scores, s, 3, true, 2);
       update(exponentials, ex, Math.max(...ex), false, 3);
       update(probabilities, p, 1, false, 3);
-      const top = p.indexOf(Math.max(...p));
-      foot.textContent = 'exp 总和 = ' + f(total, 3) + '，概率总和 = ' + f(p.reduce((a, b) => a + b, 0), 3) + '。概率最高的是 ' + WORDS[top] + '（' + f(p[top], 3) + '）；分数最低项仍有 ' + f(Math.min(...p), 3) + '。';
+      const maxScore = Math.max(...s), winners = WORDS.filter((_, i) => s[i] === maxScore);
+      foot.textContent = 'exp 总和 = ' + f(total, 3) + '，概率总和 = ' + f(p.reduce((a, b) => a + b, 0), 3) + '。' +
+        winners.join('、') + (winners.length > 1 ? ' 并列最高' : ' 的概率最高') + '（' + f(Math.max(...p), 3) + '）；分数最低项仍有 ' + f(Math.min(...p), 3) + '。';
     }
     render();
   }

@@ -39,7 +39,7 @@ module.exports = function chapterQuizTests(test) {
   load('course.js');
   const chapters = new Map();
   for (const file of fs.readdirSync(path.join(base, 'chapters'))) {
-    if (/^(?:c2-6|c5-5|c6-3|c7-[24]|c8-1|c9-[123]|c1[0-3]-\d+|appendix-a)\.js$/.test(file)) load('chapters/' + file);
+    if (/^(?:c2-6|c5-[56]|c6-3|c7-[24]|c8-1|c9-[123]|c1[0-3]-\d+|appendix-a)\.js$/.test(file)) load('chapters/' + file);
   }
   for (const chapter of context.window.CS224N.content.chapters) chapters.set(chapter.id, chapter);
 
@@ -89,11 +89,18 @@ module.exports = function chapterQuizTests(test) {
       assert.deepEqual([k, hit, precision, recall], [i + 1, Number(found > 0), found / (i + 1), found / relevant.size]);
     });
   });
-  test('5.5 WikiSum Table 4: preserve input length, perplexity and ROUGE-L for each model', () => {
+  test('5.5 WikiSum Table 4: preserve input length, the reported metric and ROUGE-L for each model', () => {
     const topic = chapters.get('c5-5').topics.find((t) => t.id === 'cost');
     const rows = topic.intuition.split('\n').filter((s) => /^\| (?:seq2seq|Transformer)/.test(s));
     const results = rows.map((row) => row.split('|').slice(2, -1).map((s) => Number(s.trim().replace(/,/g, ''))));
     assert.deepEqual(results, [[500, 5.05, 12.7], [500, 2.47, 34.2], [4000, 2.22, 33.6], [7500, 1.90, 38.8]]);
+  });
+  test('5.6 averages both full softmax distributions before rounding the output coefficients', () => {
+    const example = chapters.get('c5-6').topics.find(t => t.example?.includes('2981.0')).example;
+    const output = example.split('\n').find(line => line.startsWith('$$c = '));
+    const weights = [...output.matchAll(/([\d.]+) v_\d/g)].map(m => Number(m[1]));
+    const first = P.softmax([8, 0, 0]), second = P.softmax([0, 10, 0]);
+    assert.deepEqual(weights, first.map((p, i) => Number(((p + second[i]) / 2).toFixed(4))));
   });
   test('6.3 reports the three GPT-3 SuperGLUE development scores from Table H.1', () => {
     const text = chapters.get('c6-3').topics.find((t) => t.id === 'gpt3-and-in-context-learning').example;
