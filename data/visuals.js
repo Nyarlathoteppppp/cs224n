@@ -25,12 +25,58 @@
     'optimizers': { title: '对比 SGD、动量与 Adam', question: '几种常见优化器下山时走出的轨迹有何差异？', what: '在斜放的椭圆碗面上，同步画出三种优化器的下降轨迹；可调节学习率与 $\\beta$ 观察路径差异。', data: '自造函数（课件外）；更新公式来自官方讲义。' },
     'arc-standard': { title: '演练转移式依存分析', question: '转移系统如何按步骤把整棵依存树搭起来？', what: '界面分为栈、缓冲区和已建依存弧三列；可手动点击 SHIFT / LEFT-ARC / RIGHT-ARC 尝试操作，按“提示”按钮可查看这一步应选的动作。', data: '例句取自官方 notes 的 “He has good control .”，整棵完整依存树为本教材补充（非课件原图）。' },
     'ngram': { title: 'n-gram 统计语言模型', question: '怎么靠数次数算出 n-gram 概率？遇到零次会怎样？', what: '计数表 → 条件概率；试着把分子或分母改成 0：分母非零且分子为 0 时，估计概率就是 0（并非算错），分母为 0 时概率才无定义；再用 Reuters 三元模型做局部续写与逐词采样。', data: '统计数值直接取自 CS224N 第 4 讲。' },
+    'bptt-boundary': {
+      "title": "同一权重在两个时间步的梯度",
+      "question": "梯度改变时，损失值能保持不变吗？",
+      "what": "比较每一步边界处理的损失和梯度。",
+      "data": "课件外标量算例，共用一个权重，只在末步计算损失。",
+      "labels": {
+        "weight": "共享权重 w",
+        "modes": {
+          "full": "完整反向传播",
+          "detach": "传状态，截断梯度",
+          "reset": "状态清零"
+        },
+        "forward": "前向传播值",
+        "backward": "两次使用权重的梯度贡献",
+        "firstState": "第一步后的状态 h₁",
+        "boundaryInput": "第二步收到的状态",
+        "secondState": "第二步后的状态 h₂",
+        "loss": "最终损失 L",
+        "firstGrad": "第一次使用 w",
+        "secondGrad": "第二次使用 w",
+        "totalGrad": "总梯度 dL/dw",
+        "notes": {
+          "full": "两次使用的权重都会影响最终损失。将它们的梯度贡献相加。",
+          "detach": "沿用第一步算出的状态值，反向传播时在边界处把这个值当作常数。",
+          "reset": "第二步接收零。在这个例子中，没有新的输入，所以输出也是零。"
+        }
+      }
+    },
     'rnn-unroll': { title: '按时间步展开 RNN', question: 'RNN 读到每个词时依次做哪些计算？', what: '把句子 “the students opened their” 逐词展开，每步同步高亮共享的权重矩阵 $W$，并呈现各步的下一词概率分布与损失 $J^{(t)}$。', data: '沿用课件原句，搭配自设演示参数（课件外）。' },
     'perplexity': { title: '语言模型的困惑度', question: '困惑度是如何算出来的？为何能类比猜词的选项数？', what: '拖动滑块改变各步正确词的预测概率，先算负对数的平均值再取 exp；当各候选词概率相等时，结果恰好等于候选词总数。', data: '演示用自设数值（课件外）。' },
     'vanishing': { title: '梯度的消失与爆炸', question: '多步因子连乘为何会让梯度缩水或暴涨？', what: '上方含固定因子 $\\beta$、随机小 RNN 与特设平衡点小 RNN 三种模式，展示梯度反向传播的衰减或放大；下方独立演示按范数梯度裁剪。', data: '推导式引自官方 notes。' },
     'lstm-cell': { title: 'LSTM 的三道门控', question: 'LSTM 里的三个门各自负责控制哪部分信息？', what: '把 cell 状态画成横向主通道，三个门设为可调阀门；拨动门控数值，观察 $c^{(t)}$ 与 $h^{(t)}$ 的变化，并与每步整体覆写的普通 RNN 并排对照。', data: '公式取自官方 notes，演示数值为自设示例（课件外）。' },
     'seq2seq': { title: '编码器-解码器架构', question: 'seq2seq 如何完成整句翻译？信息卡在哪里？', what: '以“il m\' a entarté”与预设示意英语词“he hit me with a pie”为例，图示词元依次进入与编码器末状态瓶颈（非真实翻译输出）。', data: '例句取自 CS224N 第 4 讲。' },
     'attention-steps': { title: '注意力机制的逐步计算', question: '解码器在生成每个词时，怎么挑出要参考的原文位置？', what: '示例共 6 个解码步，每步先实际算出点积分数、softmax 柱状图与加权求和，再对应显示预设英文词标签，最后汇总成对齐热力图。', data: '沿用课件原句；隐状态为自设演示数值（课件外），权重按点积与 softmax 实算得出，英文输出词仅作流程示意的预设标签。' },
+    'kernel-pooling': {
+      "title": "用两个测温点估计沿河水温",
+      "question": "远处测温点的权重怎样随带宽变化？",
+      "what": "移动查询位置，调整带宽并比较两个权重。",
+      "data": "课件外算例，用高斯核汇总两个测温点的读数。",
+      "queryLabel": "查询位置 q",
+      "bandwidthLabel": "带宽 σ",
+      "chartLabel": "沿河实测与估计温度",
+      "observedLabel": "实测温度",
+      "curveLabel": "沿河估计温度",
+      "queryPointLabel": "查询位置的估计值",
+      "estimateLabel": "估计温度",
+      "headers": [
+        "传感器位置与温度",
+        "归一化权重",
+        "加权贡献"
+      ]
+    },
     'soft-lookup': { title: '精确查表与按权软查找', question: '注意力取信息和普通查字典有什么不同？', what: '左侧展示字典精确匹配，query 只命中唯一一个 key；右侧展示注意力机制，query 给每个 key 分配 0 到 1 之间的权重并混合取值。', data: '图示结构取自 CS224N 第 5 讲。' },
     'self-attn': { title: '自注意力中的 Q、K、V', question: 'Q、K、V 向量以及 n×n 的相关性分数表是如何算出来的？', what: '“Zuko made his uncle tea”：嵌入 → Q/K/V → 分数表 → 对整行分数做 softmax 归一化得到权重表 → 输出；点击分数表或权重表中的任意一格，可追溯它的计算来源。', data: '使用课件原句与自设演示数值（课件外）。' },
     'order-mask': { title: '位置编码与因果掩码', question: '词顺序怎么进入计算？生成时又怎么挡住未来信息？（双向编码器可不使用因果掩码）', what: '① 调换词序对比：不加位置向量时，输出仅随之换位；加入后数值随之改变。② 4×4 掩码演示（[START] The chef who）：右上三角填 −∞，经 softmax 后权重归 0。③ 正弦位置编码热力图。', data: '例句取自课件，具体数值为自设示例（课件外）。' },

@@ -39,7 +39,7 @@ module.exports = function chapterQuizTests(test) {
   load('course.js');
   const chapters = new Map();
   for (const file of fs.readdirSync(path.join(base, 'chapters'))) {
-    if (/^(?:c5-5|c6-3|c7-[24]|c8-1|c9-[23]|c1[0-3]-\d+|appendix-a)\.js$/.test(file)) load('chapters/' + file);
+    if (/^(?:c2-6|c5-5|c6-3|c7-[24]|c8-1|c9-[123]|c1[0-3]-\d+|appendix-a)\.js$/.test(file)) load('chapters/' + file);
   }
   for (const chapter of context.window.CS224N.content.chapters) chapters.set(chapter.id, chapter);
 
@@ -65,6 +65,30 @@ module.exports = function chapterQuizTests(test) {
     });
   }
 
+  test('2.6 reproduces the two-example training diagnostic using natural-log cross-entropy', () => {
+    const text = chapters.get('c2-6').topics.find(t => t.id === 'reg').example;
+    const averageLoss = (first, second) =>
+      (P.crossEntropy([1, 0], first) + P.crossEntropy([0, 1], second)) / 2;
+    for (const p of [.5, .9]) {
+      assert.ok(text.includes(averageLoss([p, 1 - p], [1 - p, p]).toFixed(3)));
+    }
+    const balanced = averageLoss([.5, .5], [.5, .5]);
+    for (const prediction of [[.1, .9], [.9, .1]]) {
+      assert.ok(averageLoss(prediction, prediction) > balanced);
+    }
+  });
+  test('9.1 distinguishes a question-level hit from document recall and precision at each cutoff', () => {
+    const text = chapters.get('c9-1').topics.find(t => t.id === 'c9-1-4').intuition;
+    const ranking = ['A', 'B', 'C'], relevant = new Set(['A', 'C']);
+    const rows = text.split('\n').filter(row => /^\| [123] \|/.test(row));
+    const score = s => s.split('/').map(Number).reduce((a, b) => a / b);
+    assert.equal(rows.length, ranking.length);
+    rows.forEach((row, i) => {
+      const [k, hit, precision, recall] = row.split('|').slice(1, -1).map(s => score(s.trim()));
+      const found = ranking.slice(0, i + 1).filter(id => relevant.has(id)).length;
+      assert.deepEqual([k, hit, precision, recall], [i + 1, Number(found > 0), found / (i + 1), found / relevant.size]);
+    });
+  });
   test('5.5 WikiSum Table 4: preserve input length, perplexity and ROUGE-L for each model', () => {
     const topic = chapters.get('c5-5').topics.find((t) => t.id === 'cost');
     const rows = topic.intuition.split('\n').filter((s) => /^\| (?:seq2seq|Transformer)/.test(s));
@@ -501,4 +525,20 @@ module.exports = function chapterQuizTests(test) {
     ['N=25', '0.80', '0.72'],
     () => contains((100 * Math.sqrt(.8 * .2 / 25)).toFixed(1) + '个百分点', '不能'),
   );
+  test('5.1 Gaussian pooling weights, endpoint temperatures and reflection along the river', () => {
+    const pool = (query, bandwidth) => attention.gaussianPool(query, [0, 2], [12, 24], bandwidth);
+    assert.equal(pool(0, 1).output.toFixed(2), '13.43');
+    assert.equal(pool(0, 2).output.toFixed(2), '16.53');
+    for (let bandwidth = 0.5; bandwidth <= 2; bandwidth += 0.25) {
+      assert.deepEqual(pool(1, bandwidth), { weights: [0.5, 0.5], contributions: [6, 12], output: 18 });
+      for (let query = 0; query <= 2; query += 0.25) {
+        const { weights, contributions, output } = pool(query, bandwidth);
+        assert.deepEqual(weights, pool(2 - query, bandwidth).weights.reverse());
+        assert.ok(weights.every((weight) => weight > 0 && weight < 1));
+        assert.ok(Math.abs(weights[0] + weights[1] - 1) < 1e-12);
+        assert.deepEqual(contributions, [12 * weights[0], 24 * weights[1]]);
+        assert.equal(contributions[0] + contributions[1], output);
+      }
+    }
+  });
 };

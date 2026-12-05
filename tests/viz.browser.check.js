@@ -17,7 +17,7 @@ const { chromium } = require('playwright-core');
       .flatMap((c) => c.topics.flatMap((t) => (t.visuals || [])
         .filter((v) => v.type !== 'video').map((v) => ({ chapter: c.id, ...v })))));
 
-    const required = ['bpe', 'pretrain-objectives', 'scaling-law', 'policy-gradient', 'bradley-terry', 'rlhf-kl', 'lora', 'rag',
+    const required = ['bptt-boundary', 'kernel-pooling', 'bpe', 'pretrain-objectives', 'scaling-law', 'policy-gradient', 'bradley-terry', 'rlhf-kl', 'lora', 'rag',
       'agent-loop', 'bleu', 'entropy-kl', 'decoding', 'grpo', 'spec-decoding', 'rope', 'tokens-by-language'];
     for (const id of required) {
       assert.ok(refs.some((r) => r.id === id), id + ' is missing from published chapters');
@@ -396,6 +396,23 @@ const { chromium } = require('playwright-core');
       await controls.getByRole('button', { name: '重置' }).click();
       assert.equal(await page.locator('.tb-box.is-sel').count(), 0);
     }
+
+    await mount(refs.find(r => r.id === 'bptt-boundary'));
+    const boundary = page.locator('#viz-check .visual-contents');
+    for (const [i, expected] of [[0, [2, 4, 8, 16]], [1, [2, 4, 8, 8]], [2, [0, 0, 0, 0]]]) {
+      await boundary.getByRole('radio').nth(i).click();
+      const values = await boundary.evaluate(el => ['boundaryInput', 'secondState', 'loss', 'totalGrad']
+        .map(key => Number(el.querySelector('[data-value="' + key + '"]').dataset.number)));
+      assert.deepEqual(values, expected);
+    }
+    await mount(refs.find(r => r.id === 'kernel-pooling'));
+    const pooling = page.locator('#viz-check .visual-contents');
+    const estimate = pooling.locator('output[aria-live]');
+    assert.match(await estimate.innerText(), /18\.00/);
+    await pooling.getByRole('slider').first().fill('0');
+    assert.match(await estimate.innerText(), /13\.43/);
+    await pooling.getByRole('slider').nth(1).fill('2');
+    assert.match(await estimate.innerText(), /16\.53/);
 
     const shapeRefs = refs.filter(r => r.id === 'shape-check');
     await mount(shapeRefs.find(r => r.chapter === 'c2-3'));

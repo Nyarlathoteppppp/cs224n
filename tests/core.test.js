@@ -602,6 +602,23 @@ test('BPTT gradients (shared W_h summed over steps) match numerical gradients (L
   });
 });
 
+test('Two-step BPTT keeps the forward state on detach and separates both uses of w', () => {
+  for (const mode of ['full', 'detach', 'reset']) {
+    for (let w = 0; w <= 3; w += 0.5) {
+      const result = RNN.bpttBoundary(w, mode);
+      const boundary = mode === 'reset' ? 0 : w;
+      const h2 = w * boundary;
+      eq([result.firstState, result.boundaryInput, result.secondState, result.loss], [w, boundary, h2, h2 ** 2 / 2]);
+      // Freeze the boundary at its unperturbed value for the detached numerical derivative.
+      const loss = ([first, second]) => ((mode === 'full' ? first : boundary) * second) ** 2 / 2;
+      const contributions = C.gradient(loss, [w, w]);
+      nearAll([result.firstGrad, result.secondGrad], contributions, 1e-8);
+      near(result.totalGrad, C.derivative((shared) => loss([shared, shared]), w, 1e-5), 1e-7);
+      eq(result.firstGrad + result.secondGrad, result.totalGrad);
+    }
+  }
+});
+
 test('L04 p40–p46: with small recurrent weights the gradient reaching early steps shrinks', () => {
   const p = smallRnn(4, 2, 3);
   p.Wh = p.Wh.map((row) => row.map((v) => v * 0.3));

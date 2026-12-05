@@ -23,6 +23,15 @@
     return { scores, weights, output };
   }
 
+  /** One-dimensional Gaussian kernel pooling. query, keys and the positive bandwidth share units. */
+  function gaussianPool(query, keys, values, bandwidth) {
+    const scores = keys.map((key) => -0.5 * ((query - key) / bandwidth) ** 2);
+    const weights = P.softmax(scores);
+    const contributions = weights.map((weight, i) => weight * values[i]);
+    const output = contributions.reduce((sum, contribution) => sum + contribution, 0);
+    return { weights, contributions, output };
+  }
+
   /** n × n mask: 0 where position i may look at j (j ≤ i), −∞ for the future (L05 p50). */
   function causalMask(n) {
     return Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (j <= i ? 0 : -Infinity)));
@@ -89,7 +98,7 @@
   /** Rows of X in a new order: output row i is X[perm[i]]. */
   function permuteRows(X, perm) { return perm.map((i) => X[i].slice()); }
 
-  const api = { attend, causalMask, selfAttention, multiHead, layerNorm, sinusoidal, feedForward, permuteRows };
+  const api = { attend, gaussianPool, causalMask, selfAttention, multiHead, layerNorm, sinusoidal, feedForward, permuteRows };
   root.CS224N = root.CS224N || {};
   root.CS224N.core = root.CS224N.core || {};
   root.CS224N.core.attention = api;

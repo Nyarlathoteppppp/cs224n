@@ -12,7 +12,7 @@
     if (typeof require === 'function') return require('./' + name + '.js');
     throw new Error('missing core module ' + name);
   }
-  const L = dep('linalg'), P = dep('prob');
+  const L = dep('linalg'), P = dep('prob'), AD = dep('autodiff');
 
   /** Runs the RNN over ids[0..T−1], predicting ids[1..T] (one fewer prediction than inputs). */
   function forward(p, ids) {
@@ -60,6 +60,24 @@
     return { J, grads: g };
   }
 
+  /** Two scalar steps with one shared weight. Detaching copies the boundary value into
+   * a new leaf, so the second step cannot send a gradient to the first step. */
+  function bpttBoundary(weight, mode) {
+    const w = AD.input(weight, 'w');
+    const h0 = AD.input(1, 'h0');
+    const h1 = AD.mul(w, h0, 'h1');
+    let boundary = h1;
+    if (mode === 'detach') boundary = AD.input(h1.value);
+    if (mode === 'reset') boundary = AD.input(0);
+    const h2 = AD.mul(w, boundary, 'h2');
+    const loss = AD.scale(AD.pow(h2, 2), 0.5);
+    AD.backward(loss);
+    return {
+      firstState: h1.value, boundaryInput: boundary.value, secondState: h2.value, loss: loss.value,
+      firstGrad: h1.grad * h0.value, secondGrad: h2.grad * boundary.value, totalGrad: w.grad,
+    };
+  }
+
   /** ‖∂J(last)/∂h(k)‖ for every step k, using only the loss at the final step: how much the last prediction's
    * gradient still reaches earlier hidden states (L04 p40–p46). */
   function gradientReach(p, ids) {
@@ -75,7 +93,7 @@
     return norms;
   }
 
-  const api = { forward, bptt, gradientReach };
+  const api = { forward, bptt, bpttBoundary, gradientReach };
   root.CS224N = root.CS224N || {};
   root.CS224N.core = root.CS224N.core || {};
   root.CS224N.core.rnn = api;
