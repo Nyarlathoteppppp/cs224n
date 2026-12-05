@@ -1,0 +1,359 @@
+/* Numeric answer-key regressions for the final 18 chapters and appendix. Run with core.test.js. */
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const A = require('../js/core/advanced-experiments');
+const BPE = require('../js/core/bpe');
+const L = require('../js/core/linalg');
+const P = require('../js/core/prob');
+const calculus = require('../js/core/calculus');
+
+// Ignore display-only markup and spaces. Keep signs, decimal points, and comparison operators.
+const plain = (value) =>
+  String(value).replace(/\\[,;!]|[\s$`]/gu, '').replace(/\*\*/g, '').replace(/\\%/g, '%').replace(/−/g, '-');
+const contains = (...segments) => (option) => {
+  let start = 0;
+  return segments.every((segment) => {
+    const text = plain(segment), at = option.indexOf(text, start);
+    start = at + text.length;
+    return at >= 0;
+  });
+};
+const equals = (value) => (option) => option === plain(value);
+const percent = (p, digits = 0) => (100 * p).toFixed(digits) + '%';
+const vendi = (eigenvalues) => Math.exp(P.entropy(eigenvalues));
+const numberList = (text) => (text.match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
+function captures(text, pattern) {
+  const result = text.match(pattern);
+  assert.ok(result, 'Missing operands matching ' + pattern);
+  return result.slice(1);
+}
+
+module.exports = function chapterQuizTests(test) {
+  const base = path.join(__dirname, '../data');
+  const context = vm.createContext({ window: {} });
+  const load = (file) => vm.runInContext(fs.readFileSync(path.join(base, file), 'utf8'), context, { filename: file });
+  load('course.js');
+  const chapters = new Map();
+  for (const file of fs.readdirSync(path.join(base, 'chapters'))) {
+    if (/^(?:c9-[23]|c1[0-3]-\d+|appendix-a)\.js$/.test(file)) load('chapters/' + file);
+  }
+  for (const chapter of context.window.CS224N.content.chapters) chapters.set(chapter.id, chapter);
+
+  // Find questions by subject, then find a unique matching option by the computed result,
+  // independently of the stored index. Literal operands identify the cases solved below.
+  function check(id, subject, operands, solve) {
+    test(id + ' quiz: ' + subject, () => {
+      const questions = chapters.get(id).quiz.filter((q) => plain(q.q).includes(plain(subject)));
+      assert.equal(questions.length, 1, 'Question must be unambiguous: ' + subject);
+      const q = questions[0], stem = plain(q.q);
+      for (const operand of operands) {
+        assert.ok(stem.includes(plain(operand)), 'Question operand changed: ' + operand);
+      }
+      const matches = solve(stem, q.q);
+      const keys = Array.from(q.options, (option, i) => matches(plain(option), option) ? i : null).filter((i) =>
+        i !== null
+      );
+      assert.deepEqual(
+        keys,
+        [q.answer],
+        'Computed match ' + JSON.stringify(keys) + ', selected: ' + q.options[q.answer],
+      );
+    });
+  }
+
+  check('c9-2', '候选记忆池', ['[0.00,1.00]', '[2,10]', '[0.20,1.00]'], (stem) => {
+    const score = ([r, importance, relevance]) => r + (importance - 2) / 8 + (relevance - 0.2) / 0.8;
+    const scores = Array.from(
+      stem.matchAll(/\(r=([^,]+),I=([^,]+),c=([^)]*)\)/g),
+      (m) => score(m.slice(1).map(Number)),
+    );
+    assert.equal(scores.length, 2);
+    return contains('记忆' + ['甲', '乙'][L.argmax(scores)] + '胜出', Math.max(...scores).toFixed(2));
+  });
+  check('c9-3', '单步筛选', ['1/16', '1/4', '1/2', '1.5比特'], () => {
+    const loss = (p) => -Math.log2(p);
+    const gain = Math.min(loss(1 / 16), loss(1 / 4)) - loss(1 / 2);
+    return equals('净下降为' + gain.toFixed(1) + '比特，' + (gain >= 1.5 ? '保留' : '不保留'));
+  });
+  check('c9-3', '真实标签', ['threshold=0', '6/7', 'threshold=1', '5/7'], () => {
+    // The other four reviews keep their correct label under either threshold.
+    const targetsAtZero = [true, true, false];
+    const passed = [0, 1].map((threshold) => 4 + targetsAtZero.filter((want) => (0 >= threshold) === want).length);
+    assert.deepEqual(passed, [6, 5]);
+    return contains('回退', 'threshold=' + L.argmax(passed), 'finish');
+  });
+  check('c10-1', '校正准确率公式', ['25%', '70%', '0%', '65%'], () => {
+    const correct = (a, chance) => (a - chance) / (1 - chance);
+    return contains(percent(correct(.70, .25)), '低于', percent(correct(.65, 0)));
+  });
+  check(
+    'c10-1',
+    '两轮模型在环',
+    ['78%', '86%', '32%', '18%', '100题'],
+    () => contains('A得' + percent(P.mean([.78, .32])), 'B得' + percent(P.mean([.86, .18])), '筛选偏差'),
+  );
+  check('c10-2', '候选译文', [], (stem, raw) => {
+    const [reference, candidate] = captures(raw, /为“([^”]+)”[\s\S]*?候选译文[\s\S]*?为“([^”]+)”/);
+    const { orders, bp } = A.bleu(candidate, reference);
+    return equals((bp * Math.sqrt(orders[0].precision * orders[1].precision)).toFixed(3));
+  });
+  check('c10-2', '微型测试语料', ['4/5', '0/4', '4/4', '\\mathrm{BP}=1'], () => {
+    const corpus = Math.sqrt((8 / 10) * (4 / 8)), sentenceMean = P.mean([0, Math.sqrt(4 / 5)]);
+    return contains('语料级约' + corpus.toFixed(3), '逐句平均约' + sentenceMean.toFixed(3));
+  });
+  check(
+    'c10-2',
+    '归一化相似度核矩阵',
+    ['1=1', '2=0', '3=0'],
+    () => contains('Vendi Score = ' + vendi([1, 0, 0]), '有效独立种类数只有1'),
+  );
+  check(
+    'c10-3',
+    '5票双向位置交换',
+    ['2票一致判A胜', '1票一致判B胜', '1票双向判平局'],
+    () => contains('A胜率' + percent((2 + .5 + .5) / 5), '位置翻转率' + percent(1 / 5)),
+  );
+  check('c10-3', '直接对阵', ['2/3'], () => {
+    const odds = (2 / 3) / (1 - 2 / 3), ac = odds * odds;
+    return equals(percent(ac / (1 + ac)));
+  });
+  check(
+    'c10-4',
+    '4道固定证据',
+    ['第2题结论碰巧答对', '第3题面对证据未提及', '第4题结论正确'],
+    () => contains('朴素准确率' + percent(3 / 4), '严格通过率' + percent(2 / 4)),
+  );
+  check(
+    'c10-4',
+    '双向一致确认',
+    ['8题', '2题', '3题改判B胜', '1题改判A胜'],
+    () => contains('位置翻转率' + percent((3 + 1) / 10), '一致确认A胜' + (8 - 3) + '题'),
+  );
+  check('c10-4', '威尔逊下界', ['5/5', 'z=1.96'], () => contains('下界约' + percent(1 / (1 + 1.96 ** 2 / 5), 1)));
+
+  check('c11-1', '去海边', [
+    '“海边”0.60',
+    '“山上”0.30',
+    '“城里”0.10',
+    '“散步”0.40',
+    '“游泳”0.35',
+    '“拍照”0.25',
+    '“露营”0.90',
+    '“看日出”0.10',
+  ], () => {
+    const prefixes = [{ name: '海边', p: .60, next: [['散步', .40], ['游泳', .35], ['拍照', .25]] }, {
+      name: '山上',
+      p: .30,
+      next: [['露营', .90], ['看日出', .10]],
+    }]; // 城里 is pruned at both tested widths.
+    const best = (k) =>
+      prefixes.slice(0, k).flatMap((x) => x.next.map(([y, p]) => ({ text: '去' + x.name + y, p: x.p * p }))).sort((
+        a,
+        b,
+      ) => b.p - a.p)[0];
+    const g = best(1), b = best(2);
+    return contains(g.text, g.p.toFixed(2), b.text, b.p.toFixed(2));
+  });
+  check('c11-1', '核采样（Top-p）', ['p=0.80'], (stem) => {
+    const entries = Array.from(stem.matchAll(/([A-E])=(0\.\d+)/g), (m) => [m[1], Number(m[2])]);
+    let total = 0;
+    const kept = [];
+    for (const [name, p] of entries) {
+      kept.push(name);
+      total += p;
+      if (total >= .80) break;
+    }
+    return contains('{' + kept.join(',') + '}', (entries.find((x) => x[0] === 'C')[1] / total).toFixed(3));
+  });
+  check(
+    'c11-2',
+    '答错的第4条',
+    ['(1,1,1,0)', '总体标准差'],
+    () => equals('约' + A.advantages([1, 1, 1, 0]).values[3].toFixed(3)),
+  );
+  check('c11-2', 'PPO裁剪目标', ['-1.0', '1.5', '0.2'], () => {
+    const objective = (r) => Math.min(-r, -Math.max(.8, Math.min(1.2, r)));
+    assert.ok(calculus.derivative(objective, 1.5) < 0);
+    return contains('目标值为' + objective(1.5), '未裁剪项', '梯度不为0');
+  });
+  check('c11-3', '首词元分叉解码', ['0.55', '0.08', '0.25', '0.82', '0.10', '0.30'], () => {
+    const ans = [14, 18, 14],
+      names = ['A', 'B', 'C'],
+      byMargin = L.argmax([.08, .82, .30]),
+      greedy = L.argmax([.55, .25, .10]);
+    return contains('选分支' + names[byMargin], '答案' + ans[byMargin], '分支' + names[greedy], '答案' + ans[greedy]);
+  });
+  check('c11-3', '过程验证器总分', [], (stem) => {
+    const votes = new Map(), weights = new Map();
+    for (const [, answer, score] of stem.matchAll(/“(\d+)（(0\.\d+)）”/g)) {
+      votes.set(answer, (votes.get(answer) || 0) + 1);
+      weights.set(answer, (weights.get(answer) || 0) + Number(score));
+    }
+    const winner = (map) => [...map].sort((a, b) => b[1] - a[1])[0][0];
+    return contains(
+      '投票选' + winner(votes),
+      '投票选' + winner(weights),
+      weights.get(winner(weights)).toFixed(2),
+      weights.get(winner(votes)).toFixed(2),
+    );
+  });
+  check('c11-4', '草稿分布', [], (stem) => {
+    const [draft, target] = captures(stem, /p=\(([^)]+)\).*?q=\(([^)]+)\)/);
+    const a = A.speculative(numberList(draft), numberList(target));
+    return contains(
+      '总拒采概率' + L.sum(a.repair).toFixed(1),
+      '(' + a.residual.map((x) => Number(x.toFixed(2))).join(',') + ')',
+    );
+  });
+  check('c11-5', '二维RoPE注意力头', ['90^\\circ', '(1,2)', '(3,0)', 'm=5', 'n=4'], () => {
+    const rotate = ([x, y], pos) => {
+      const a = pos * Math.PI / 2;
+      return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+    };
+    return equals(Math.round(L.dot(rotate([1, 2], 5), rotate([3, 0], 4))));
+  });
+  check('c11-5', '统一线性位置插值', ['4096', '32768', 'm/8', '1\\text{rad/词元}'], () => {
+    const adjacentAngle = 1 * 4096 / 32768;
+    return contains('1\\text{rad}', adjacentAngle + '\\text{rad}', '压缩了高频局部位置分辨率');
+  });
+  check('c11-5', '关键证据词元', ['=5', '150', '15000'], () => {
+    const weight = (n) => Math.exp(5) / (Math.exp(5) + n);
+    return contains(percent(weight(150)), '降到', percent(weight(15000)));
+  });
+
+  check('c12-1', '序号越小优先级越高', [], (stem) => {
+    const rules = Array.from(stem.matchAll(/([a-z]+)\+([a-z]+)->[a-z]+/g), (m) => m.slice(1));
+    assert.equal(rules.length, 4);
+    const [word] = captures(stem, /基础符号的序列([a-z]+)，/);
+    return equals(JSON.stringify(BPE.encode(word, rules).symbols));
+  });
+  check('c12-1', '非重叠替换', ['_ o o o出现4次', '_ o o o o出现3次', 'o+o->oo'], () => {
+    const short = '_ o o o'.split(' '), long = '_ o o o o'.split(' ');
+    const corpus = [...Array(4).fill(short), ...Array(3).fill(long)];
+    const oo = BPE.pairTable(corpus).find(({ left, right }) => left === 'o' && right === 'o');
+    assert.equal(oo.count, 17);
+    const merged = corpus.map((word) => BPE.applyMerge(word, 'o', 'o'));
+    const replacements = corpus.reduce((sum, word, i) => sum + word.length - merged[i].length, 0);
+    assert.equal(replacements, 10);
+    const examples = [merged[0], merged[4]].map((tokens) => '`' + tokens.join(' ') + '`');
+    return (option, raw) =>
+      option.includes(replacements + '次') && examples.every((example) => raw.includes(example));
+  });
+  check(
+    'c12-2',
+    '同义的10词句子',
+    ['12个词元', '36个词元'],
+    () => contains((12 / 10).toFixed(1), (36 / 10).toFixed(1), (36 / 12) ** 2 + '倍'),
+  );
+  check('c12-2', '动态字节分块模型', ['6个块', '15个块'], () => {
+    const a = 6 ** 2, b = 15 ** 2;
+    return contains((b / a) + '倍', b + '对' + a);
+  });
+  check('c13-1', '置信度档位', [], (stem) => {
+    const bins = Array.from(stem.matchAll(/(0\.\d+)档共(\d+)题/g), (m) => [Number(m[1]), Number(m[2])]);
+    assert.equal(bins.length, 3);
+    return contains(String(Math.round(L.sum(bins.map(([p, n]) => n * (1 - p))))) + '个');
+  });
+  check('c13-1', '调整频数', [], (stem) => {
+    const [n, n1, n2] = captures(stem, /N=(\d+).*?N_1=(\d+).*?N_2=(\d+)/).map(Number);
+    return contains('p_0=' + (n1 / n).toFixed(2), '1^*=' + (2 * n2 / n1).toFixed(2));
+  });
+  check('c13-1', '期望得分才不低于拒答', ['+1', '-4', '0分'], () => equals('p\\ge' + (4 / (1 + 4)).toFixed(2)));
+  check('c13-2', '广告文案', [], (stem) => {
+    const samples = Array.from(stem.matchAll(/评分\[([^\]]+)\]，核心创意为\[([^\]]+)\]/g), (m) => {
+      const scores = numberList(m[1]), ideas = numberList(m[2]);
+      let equal = 0, pairs = 0;
+      for (let i = 0; i < ideas.length; i++) {
+        for (let j = 0; j < i; j++) {
+          pairs++;
+          if (ideas[i] === ideas[j]) equal++;
+        }
+      }
+      return [P.mean(scores).toFixed(1), percent(equal / pairs)];
+    });
+    assert.equal(samples.length, 2);
+    return contains(...samples.flat());
+  });
+  check('c13-2', '标题角度', [], (stem) => {
+    const vectors = Array.from(stem.matchAll(/\((0\.\d+,0\.\d+,0\.\d+)\)/g), (m) => numberList(m[1]));
+    assert.equal(vectors.length, 2);
+    return contains(percent(L.dot(...vectors)), percent(1 / vectors[0].length, 1));
+  });
+  check('c13-2', '综合分定义为', ['(8,3)', '(4,9)'], () => {
+    const cut = (9 - 3) / ((8 - 3) - (4 - 9));
+    assert.ok(L.dot([1, 0], [8, 3]) > L.dot([1, 0], [4, 9]));
+    return contains('w_1<' + cut, '乙胜出', 'w_1>' + cut, '甲胜出');
+  });
+  check('c13-3', '局部梯度', ['min(5,x_1)+0.5x_2', '(6,2)'], () => {
+    const g = calculus.gradient(([x, y]) => Math.min(5, x) + 0.5 * y, [6, 2]);
+    return contains('(' + g.map((x) => Number(x.toFixed(2))).join(',') + ')', '饱和');
+  });
+  check('c13-3', '无关的PDF字体标签', ['3x_1-2x_2+3.5x_3-1', '(0,1,1)'], () => {
+    const score = (x) => L.dot([3, -2, 3.5], x) - 1;
+    const before = score([0, 1, 1]), after = score([0, 1, 0]);
+    return contains(after.toFixed(1), '未通过', (after - before).toFixed(1));
+  });
+  check('c13-3', '主语加噪', ['0.72', '0.12', '0.60'], () => contains((.60 - .12).toFixed(2), '不能自动保证'));
+  check('c13-3', '正交抹除', [], (stem) => {
+    const [direction, state] = captures(stem, /v=\(([^)]+)\).*?h=\(([^)]+)\)/);
+    const v = numberList(direction), h = numberList(state), projection = L.dot(h, v);
+    const result = h.map((x, i) => x - projection * v[i]);
+    assert.ok(Math.abs(L.dot(result, v)) < 1e-10);
+    return (option) =>
+      option.includes('(' + result.map((x) => x.toFixed(1)).join(',') + ')') &&
+      /并未因果依赖|未观[察测]到|未见|仍不变|未变|未改变|不能据此/.test(option);
+  });
+  check('c13-4', '微型CLIP训练批次', ['\\tau=2', '0.5&0.5', '0&1.0'], () => {
+    const row = P.softmax([.5 * 2, .5 * 2]), column = P.softmax([.5 * 2, 0]);
+    return contains('图找文' + percent(row[0], 1), '文找图' + percent(column[0], 1));
+  });
+  check('c13-4', 'Winoground风格', [], (stem) => {
+    const matrix = [[], []];
+    for (const [, i, j, value] of stem.matchAll(/s\(I_(\d),C_(\d)\)=(0\.\d+)/g)) matrix[+i][+j] = Number(value);
+    assert.ok(matrix.every((row) => row.length === 2));
+    const [[a, b], [c, d]] = matrix, text = a > b && d > c, image = a > c && d > b;
+    return contains(
+      'TextScore=' + Number(text),
+      'ImageScore=' + Number(image),
+      'GroupScore=' + Number(text && image),
+    );
+  });
+  check('c13-5', '无放回无偏公式', ['n=5', 'c=2', 'Pass}@2'], () => {
+    const n = 5, c = 2;
+    return equals((1 - (n - c) / n * (n - c - 1) / (n - 1)).toFixed(2));
+  });
+  check(
+    'c13-5',
+    '稀有探索词元',
+    ['0.04', '0.2', '0.4'],
+    () => equals((.04 * 1.2).toFixed(3) + '与' + (.04 * 1.4).toFixed(3)),
+  );
+  check('c13-5', '单位长度投影梯度向量', ['4条', '正交', '完全相同'], () => {
+    // An identity Gram matrix has four equal eigenvalues; constant unit vectors give rank one.
+    return equals(vendi([.25, .25, .25, .25]) + '与' + vendi([1, 0, 0, 0]));
+  });
+  check('appendix-a', 'Jaccard相似度', [], (stem, raw) => {
+    const sets = captures(raw, /q1\s*=\s*“([^”]+)”[\s\S]*?q2\s*=\s*“([^”]+)”/).map((t) => new Set(t.split(/\s+/)));
+    const common = [...sets[0]].filter((x) => sets[1].has(x)).length, total = new Set([...sets[0], ...sets[1]]).size;
+    const threshold = Number(captures(stem, /τ=(0\.\d+)/)[0]);
+    return contains(
+      'J=' + common + '/' + total,
+      (common / total).toFixed(3),
+      common / total < threshold ? '不同义' : '判为同义',
+    );
+  });
+  check('appendix-a', '混淆矩阵', [], (stem) => {
+    const [tp, fp, fn] = captures(stem, /TP=(\d+)，FP=(\d+)，FN=(\d+)/).map(Number);
+    const p = tp / (tp + fp), r = tp / (tp + fn);
+    return contains('P=' + p.toFixed(2), 'R=' + r.toFixed(2), 'F1≈' + (2 * p * r / (p + r)).toFixed(3));
+  });
+  check(
+    'appendix-a',
+    '比例标准误',
+    ['N=25', '0.80', '0.72'],
+    () => contains((100 * Math.sqrt(.8 * .2 / 25)).toFixed(1) + '个百分点', '不能'),
+  );
+};

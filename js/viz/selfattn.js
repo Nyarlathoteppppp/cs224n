@@ -32,7 +32,15 @@
           const on = (o.selRow === i && (o.selCol === undefined || o.selCol === j)) || (o.selCol === j && o.colHighlight);
           const heat = o.heat ? { background: 'color-mix(in srgb, var(--c-blue) ' + Math.round(Math.max(0, Math.min(1, o.heat(v))) * 100) + '%, var(--surface))' } : null;
           const td = h('td' + (on ? '.is-sel' : o.selRow2 === i ? '.is-sel2' : ''), { style: heat }, fmt(v, o.digits || 2));
-          if (o.click) td.addEventListener('click', () => o.click(i, j));
+          if (o.click) {
+            const value = td.textContent;
+            td.replaceChildren(h('button.sa-pick', { type: 'button', 'aria-pressed': String(on),
+              'aria-label': o.rows[i] + ' → ' + o.cols[j] + '：' + value }, value));
+            td.addEventListener('click', (e) => {
+              o.click(i, j);
+              if (e.detail === 0) bottom.querySelector('.sa-pick[aria-pressed="true"]').focus();
+            });
+          }
           tr.append(td);
         });
         if (o.rowSum) tr.append(h('td.sa-sum', fmt(row.reduce((a, b) => a + b, 0), 2)));

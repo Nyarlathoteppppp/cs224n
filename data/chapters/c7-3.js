@@ -183,7 +183,8 @@
               props: { mode: "dpo" },
               at: "example",
               guide: "先做预测：当胜出回答与落败回答的得分差 $\\Delta r$ 分别为 $-1.0$、$0$ 和 $+1.5$ 时，预测胜出概率 $\\sigma(\\Delta r)$ 与负对数损失 $-\\log\\sigma(\\Delta r)$ 大约落在什么位置，哪一侧的斜率最陡？再进入下方交互实验，观察奖励差变化对应的胜出概率与损失数值，验证刚刚手算的两个情景。"
-            }
+            },
+            { id: "dpo-hidden-reward", at: "example", type: "video" }
           ],
           formulas: [
             {

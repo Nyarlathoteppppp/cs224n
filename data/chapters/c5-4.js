@@ -48,14 +48,14 @@
           ].join('\n'),
           formulas: [
             {
-              title: "多头注意力（第 5 讲）",
+              title: "多头注意力（第 5 讲；按教学顺序暂不缩放）",
               latex: "\\begin{aligned} \\htmlClass{fx-head}{\\text{output}_\\ell} &= \\mathrm{softmax}\\big(XQ_\\ell\\,(XK_\\ell)^\\top\\big)\\, XV_\\ell \\;\\in\\; \\mathbb{R}^{n\\times d/h} \\\\ \\text{output} &= \\htmlClass{fx-cat}{\\big[\\text{output}_1,\\ \\dots,\\ \\text{output}_h\\big]}\\; \\htmlClass{fx-y}{Y} \\end{aligned}",
               parts: [
                 {
                   key: "head",
                   label: "第 $\\ell$ 个头",
                   color: "blue",
-                  text: "计算流程和第 5.2 章的单头自注意力完全相同，只是把矩阵换成第 $\\ell$ 组的 $Q_\\ell, K_\\ell, V_\\ell$（形状均为 $d \\times \\frac{d}{h}$），因此每个头输出一张 $n \\times \\frac{d}{h}$ 的表，其中 $\\ell$ 取 $1$ 到 $h$。"
+                  text: "计算流程和第 5.2 章的单头自注意力完全相同，只是把矩阵换成第 $\\ell$ 组的 $Q_\\ell, K_\\ell, V_\\ell$（形状均为 $d \\times \\frac{d}{h}$），因此每个头输出一张 $n \\times \\frac{d}{h}$ 的表，其中 $\\ell$ 取 $1$ 到 $h$。按教学顺序，此处暂未对点积分数做缩放；实际实现须按下一节（缩放点积）将分数除以 $\\sqrt{d/h}$。"
                 },
                 {
                   key: "cat",
@@ -68,7 +68,7 @@
             }
           ],
           example: "拿一组经典配置来算一遍：假设模型总维数 $d = 512$、使用 $h = 8$ 个头（这也是 2017 年原始 Transformer 基础版的设置）。每个头的子空间维数就是 $d / h = 512 / 8 = 64$，正好落在经验下限 $64$ 维上。输入一句话有 $n = 10$ 个词时，$X$ 是 $10 \\times 512$；每个头把 $X$ 映射成 $10 \\times 64$ 的查询、键和值，算完注意力后得到 $8$ 张 $10 \\times 64$ 的表，左右拼回 $10 \\times 512$，最后乘以 $512 \\times 512$ 的矩阵 $Y$，输出仍是 $10 \\times 512$。",
-          takeaway: "多头注意力用 $h$ 组 $d \\times \\frac{d}{h}$ 的投影在不同子空间里并行做自注意力，拼接后再乘 $Y$ 混合；它让一个词能同时关注多类线索，而总计算量与单个 $d$ 维大头大致相当。"
+          takeaway: "多头注意力用 $h$ 组 $d \\times \\frac{d}{h}$ 的投影在不同子空间里并行做自注意力，拼接后再乘 $Y$ 混合；它让一个词能同时关注多类线索，而总计算量与单个 $d$ 维大头大致相当（本节按教学顺序暂不缩放，完整形式须按下一节将点积分数除以 $\\sqrt{d/h}$）。"
         },
         {
           id: "scale",

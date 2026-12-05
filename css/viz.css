@@ -171,6 +171,8 @@
 
 /* onehot-dense: 独热向量与稠密向量 */
 .od-panel { margin: 4px 0 16px; }
+.od-detail { font-variant-numeric: tabular-nums; }
+.od-cells .is-inspected { outline: 2px solid var(--accent); outline-offset: -2px; }
 .od-title { font-weight: 650; margin-bottom: 6px; }
 .od-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: end; gap: 8px; margin: 2px 0; }
 .od-name { font-size: .85rem; color: var(--text-2); text-align: right; align-self: center; }
@@ -585,6 +587,7 @@
 .sa-mat th.is-sel { color: var(--accent); }
 .sa-mat td.is-sel { outline: 2.5px solid var(--c-orange); outline-offset: -2px; font-weight: 700; }
 .sa-mat.is-q td.is-sel { outline-color: var(--c-pink); } .sa-mat.is-k td.is-sel { outline-color: var(--c-teal); }
+.sa-pick { font: inherit; color: inherit; padding: 0; border: 0; background: none; cursor: pointer; }
 .sa-mat.is-big td { cursor: pointer; min-width: 3.2em; }
 .sa-note { display: grid; gap: 4px; background: var(--surface-2); border-left: 3px solid var(--accent); border-radius: 6px; padding: 8px 12px; font-size: .93rem; }
 
@@ -613,6 +616,7 @@
 .tb-box.is-norm rect { fill: var(--surface-2); }
 .tb-box.is-ff rect { fill: color-mix(in srgb, var(--c-purple) 12%, var(--surface)); }
 .tb-box.is-out rect, .tb-box.is-emb rect { fill: color-mix(in srgb, var(--c-green) 12%, var(--surface)); }
+.tb-box:focus-visible rect { stroke: var(--accent); stroke-width: 3; }
 .tb-box.is-sel rect { stroke: var(--accent); stroke-width: 3; }
 .tb-box .tb-tag { text-anchor: start; }
 .tb-tag { font: 700 12px var(--font); }
@@ -649,3 +653,56 @@
 .lesson-docs li { margin: .35rem 0; }
 .lesson-bpe-table { max-height: 19rem; overflow-y: auto; }
 .lesson-bpe-table th { position: sticky; top: 0; background: var(--surface); }
+
+/* Interactive reading tables and plots, Parts 9–12. */
+.advanced-experiment { min-width: 0; }
+.advanced-experiment .adv-note { color: var(--text-2); font-size: .93rem; line-height: 1.65; margin: .35rem 0 .9rem; }
+.adv-field, .adv-reference { display: grid; gap: .32rem; margin: .65rem 0; font-weight: 600; }
+.adv-field .segmented { justify-self: start; }
+.adv-reference code, .adv-input { font: .96rem/1.5 ui-monospace, monospace; background: var(--surface-2); border-radius: 5px; padding: .45rem .65rem; color: var(--text); }
+.adv-input { width: 100%; box-sizing: border-box; border: 1px solid var(--border-strong); }
+.adv-controls, .adv-sliders { display: grid; gap: .3rem; margin: .65rem 0; }
+.adv-sliders { grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); column-gap: 1rem; }
+.adv-readings { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(7.5rem,100%),1fr)); border-block: 1px solid var(--border); margin: .8rem 0; padding: .55rem 0; gap: .65rem; }
+.adv-readings dt { font-size: .82rem; color: var(--muted); }
+.adv-readings dd { margin: .16rem 0 0; font-variant-numeric: tabular-nums; font-weight: 650; }
+.adv-table-wrap { margin: .7rem 0; max-width: 100%; overflow-x: auto; }
+.adv-table-wrap table { width: 100%; margin: 0; font-variant-numeric: tabular-nums; }
+.adv-table-wrap td, .adv-table-wrap th { white-space: normal; overflow-wrap: anywhere; }
+.adv-table-wrap .lesson-prob { display: grid; grid-template-columns: minmax(1.5rem,1fr) 3.3rem; align-items: center; gap: .35rem; }
+.adv-table-wrap .lesson-track { width: 100%; }
+.adv-table-wrap .lesson-track > span { background: var(--c-teal); }
+.adv-table-wrap .is-reference .lesson-track > span { background: var(--c-purple); }
+.adv-curve, .adv-rope { display: block; width: 100%; max-width: 36rem; margin: .55rem auto; color: var(--muted); }
+.adv-rope { max-width: 19rem; }
+.adv-curve text, .adv-rope text { fill: currentColor; font-size: 12px; }
+.adv-guide { stroke: var(--border-strong); }
+.adv-legend { display: flex; gap: 1.5rem; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.adv-legend span:first-child { color: var(--c-teal); }
+.adv-legend span:last-child { color: var(--c-purple); }
+.adv-bar { display: grid; grid-template-columns: minmax(5rem,auto) minmax(2rem,1fr) 3.6rem; align-items: center; gap: .7rem; margin: .35rem 0; }
+.adv-bar strong { text-align: right; font-variant-numeric: tabular-nums; }
+.adv-track, .adv-axis { display: block; position: relative; background: var(--surface-2); border-radius: 3px; height: .65rem; }
+.adv-track i, .adv-axis i { position: absolute; display: block; height: 100%; border-radius: 3px; }
+.adv-axis::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; border-left: 1px solid var(--muted); }
+.adv-signed { display: grid; grid-template-columns: minmax(2rem,1fr) 3.8rem; align-items: center; text-align: right; }
+.adv-trace { padding-left: 1.7rem; }
+.adv-trace li { padding: .4rem .65rem; border-left: 3px solid var(--border); }
+.adv-trace li[aria-current="step"] { border-left-color: var(--c-teal); background: var(--surface-2); }
+.adv-trace li span { display: block; word-break: break-word; }
+@media (max-width: 600px) {
+  .adv-table-wrap .lesson-prob, .adv-signed { grid-template-columns: minmax(0,1fr); gap: .2rem; }
+  .adv-table-wrap .lesson-track, .adv-signed .adv-axis { min-width: 1.5rem; }
+}
+
+.adv-tree { display: block; width: 100%; max-width: 34rem; margin: .7rem auto; }
+.adv-tree text { fill: var(--text-2); font-size: 14px; }
+.adv-tree .adv-path-kept text { fill: var(--text); font-weight: 700; }
+.adv-source { display: block; margin-top: .8rem; font-size: .8rem; color: var(--muted); }
+blockquote.adv-reference { margin: .6rem 0; padding-left: .7rem; border-left: 3px solid var(--border-strong); font-weight: 400; }
+
+.adv-equation { display: flex; gap: .5rem 1.2rem; flex-wrap: wrap; align-items: baseline; margin: .7rem 0; }
+.adv-mass { display: grid; grid-template-columns: minmax(0,1fr); gap: .2rem; }
+.adv-stack { display: flex; min-width: 2.5rem; height: .55rem; background: var(--surface-2); }
+.adv-stack i:first-child { background: var(--c-purple); }
+.adv-stack i:last-child { background: repeating-linear-gradient(45deg, var(--c-teal) 0 3px, var(--surface-2) 3px 4px); }

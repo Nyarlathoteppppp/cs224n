@@ -28,7 +28,7 @@
 
   function mount(el) {
     let form = 'decoder', sel = null;
-    const svg = s('svg', { class: 'viz-svg tb-svg', viewBox: '0 0 760 420', role: 'img', 'aria-label': 'Transformer 结构图' });
+    const svg = s('svg', { class: 'viz-svg tb-svg', viewBox: '0 0 760 420', role: 'group', 'aria-label': 'Transformer 结构图' });
     const note = h('div.vg-note');
     el.append(h('div.viz-row', segmented([{ value: 'decoder', label: '解码器' }, { value: 'encoder', label: '编码器' }, { value: 'enc-dec', label: '编码器-解码器' }], form, (v) => { form = v; sel = null; render(); }, '形态')), svg, note);
 
@@ -54,11 +54,19 @@
       keys.forEach((k, i) => {
         if (i > 0) g.append(s('line', { x1: x + 110, y1: ys[i - 1], x2: x + 110, y2: ys[i] + bh, class: 'tb-flow' }));
         const cls = 'tb-box is-' + k + (sel === k ? ' is-sel' : '');
-        const box = s('g', { class: cls, style: 'cursor:pointer' });
+        const position = x + '-' + i;
+        const box = s('g', { class: cls, role: 'button', tabindex: 0, 'data-position': position,
+          'aria-label': title + '：' + INFO[k][0], style: 'cursor:pointer' });
         box.append(s('rect', { x, y: ys[i], width: 220, height: bh, rx: 7 }), s('text', { x: x + 110, y: ys[i] + 22, text: INFO[k][0] }));
         if (k === 'mself') box.append(s('text', { x: x + 226, y: ys[i] + 22, class: 'tb-tag is-mask', text: '掩码' }));
         if (k === 'cross') box.append(s('text', { x: x + 226, y: ys[i] + 22, class: 'tb-tag is-cross', text: '交叉' }));
         box.addEventListener('click', () => { sel = k; render(); });
+        box.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          e.preventDefault();
+          sel = k; render();
+          svg.querySelector('[data-position="' + position + '"]').focus();
+        });
         g.append(box);
       });
       return { g, ys, bh };

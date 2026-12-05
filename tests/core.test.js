@@ -651,15 +651,15 @@ test('Chapter 4.5: the LSTM direct memory path is only one contribution to the f
 /* ───────── Part 5: attention and Transformers ───────── */
 
 test('Chapter 5.1 numbers: s₁ = [1.4, −0.6, −1.7] against four encoder states → scores, weights, attention output', () => {
-  const H = [[0.9, 0.1, -0.3], [0.2, 0.7, 0.4], [-0.4, 0.8, 0.1], [0.1, -0.5, 0.9]];
+  const H = [[0.9, 0.1, -0.3], [-0.4, 0.8, 0.1], [0.2, 0.7, 0.4], [0.1, -0.5, 0.9]];
   const r = ATT.attend([1.4, -0.6, -1.7], H, H);
-  nearAll(r.scores, [1.71, -0.82, -1.21, -1.09], 1e-9);
-  nearAll(r.weights, [0.837, 0.067, 0.045, 0.051], 5e-4);
+  nearAll(r.scores, [1.71, -1.21, -0.82, -1.09], 1e-9);
+  nearAll(r.weights, [0.837, 0.045, 0.067, 0.051], 5e-4);
   nearAll(r.output, [0.754, 0.141, -0.174], 5e-4);
   // every step of the experiment: the largest weight sits where the slide's heatmap is darkest
   const S = [[1.4, -0.6, -1.7], [2.2, 0.5, 2.5], [-2.5, -0.6, -0.8], [-1.9, -2.4, -0.2], [-1.7, -2.2, 0.1], [-1.1, -1.7, 1.2]];
   const argmax = (w) => w.indexOf(Math.max(...w));
-  eq(S.map((st) => argmax(ATT.attend(st, H, H).weights)), [0, 3, 2, 3, 3, 3], 'il; entarté; m’; entarté ×3');
+  eq(S.map((st) => argmax(ATT.attend(st, H, H).weights)), [0, 3, 1, 3, 3, 3], 'il; entarté; m’; entarté ×3');
   near(P.softmax([2, 0, 0])[0], 0.787, 5e-4);
   near(0.5 * 2 + 0.5 * 4 + 0 * 10, 3);
   // low-rank bilinear score: sᵀ(AᵀB)h = (As)ᵀ(Bh), and 2·k·d numbers instead of d²
@@ -1012,6 +1012,48 @@ test('L10 p20: both query rankings use the dot products of the chosen embeddings
   nearAll(first.map((item) => item.score), [0.95, 0.5, 0.25, 0.08]);
   nearAll(second.map((item) => item.score), [1, 0.65, 0.25, 0.05]);
 });
+
+const ADV = load('advanced-experiments');
+test('BLEU-4 matches hand counts, clips repeats and penalizes short candidates', () => {
+  const ref = 'the cat sat on the mat';
+  const b = ADV.bleu('the cat sat on the rug', ref);
+  nearAll(b.orders.map(o => o.precision), [5/6, 4/5, 3/4, 2/3]);
+  near(b.score, (1/3)**0.25); near(ADV.bleu(ref, ref).score, 1);
+  eq(ADV.bleu('the the the the', ref).orders[0].matched, 2);
+  near(ADV.bleu('the cat sat on', ref).bp, Math.exp(-0.5));
+  eq(ADV.bleu('the cat', ref).score, 0); eq(ADV.bleu(' ', ref).score, 0);
+});
+test('KL boundaries and the two distinct optima in the discrete Gaussian family', () => {
+  eq(ADV.kl([0,1], [0,1]), 0); if(ADV.kl([1,0],[0,1]) !== Infinity) throw Error('support mismatch');
+  const f = ADV.bestFit(false), r = ADV.bestFit(true);
+  eq([f.mu, f.sigma], [0, 2.75]); eq([r.mu, r.sigma], [-2, 0.5]);
+  near(ADV.kl(ADV.gaussian(-r.mu,r.sigma), ADV.mixture), r.loss);
+});
+test('Width two can recover a better two-token hypothesis; sampling thresholds include crossing token', () => {
+  const greedy = ADV.beam(1)[0], wide = ADV.beam(2)[0];
+  eq([greedy.parent,greedy.child], [0,0]); near(greedy.prob, 0.2);
+  eq([wide.parent,wide.child], [1,1]); near(wide.prob, 0.28);
+  nearAll(ADV.sampling('p', 0.5), [1,0,0]); nearAll(ADV.sampling('p',0.85), [10/17,7/17,0]);
+  nearAll(ADV.sampling('p',1), ADV.first); nearAll(ADV.sampling('temp',1),ADV.first);
+  nearAll(ADV.sampling('k',1),[1,0,0]); near(0.95**30,0.21463876394293727);
+});
+test('Group-relative advantage is standardized; equal rewards carry no within-group signal', () => {
+  const a = ADV.advantages([0,1,2,3]); near(a.mean,1.5); near(a.sd,Math.sqrt(1.25));
+  near(P.mean(a.values),0); near(P.std(a.values),1); eq(ADV.advantages([2,2,2,2]).values,[0,0,0,0]);
+});
+test('Speculative acceptance and residual recover target, including all-accept case', () => {
+  const a = ADV.speculative([0.6,0.3,0.1],[0.2,0.3,0.5]);
+  nearAll(a.acceptProb,[1/3,1,1]); nearAll(a.accepted,[0.2,0.3,0.1]); nearAll(a.repair,[0,0,0.4]); nearAll(a.residual,[0,0,1]); nearAll(a.output,[0.2,0.3,0.5]);
+  nearAll(ADV.speculative([0,1],[0,1]).residual,[0,0]);
+});
+test('RoPE product depends on relative offset for fixed base vectors, including orthogonal starting pair', () => {
+  for(const delta of [-5,0,2,5]) for(const shift of [0,6,12]) near(ADV.rotary(shift,shift+delta).dot,-Math.sin(delta*Math.PI/6));
+});
+test('Single parallel sentence slide L14 p62: counts and normalization isolate the denominator', () => {
+  eq(ADV.languageCounts, [[21,75],[27,95],[30,88],[36,79]]); near(ADV.languageCounts[3][0]/ADV.languageCounts[0][0],12/7);
+});
+
+require('./chapter-quiz.test.js')(test);
 
 /* ───────── report ───────── */
 console.log(pass + ' passed, ' + fail + ' failed');

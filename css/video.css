@@ -1,0 +1,44 @@
+.lesson-film-card {
+  margin: 1.25rem 0;
+  padding: 1rem;
+  border: 1px solid var(--line, #d4d9dd);
+  border-radius: 12px;
+  min-width: 0;
+}
+.lesson-film-title { margin: 0 0 .7rem; font-size: 1.04rem; font-weight: 700; }
+.lesson-film {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #121e2c;
+  border-radius: 7px;
+}
+.lesson-film-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  gap: .35rem;
+  margin: .65rem 0;
+}
+.lesson-film-step {
+  display: grid;
+  text-align: left;
+  gap: .1rem;
+  padding: .4rem .55rem;
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--line, #d4d9dd);
+  border-radius: 5px;
+  cursor: pointer;
+  font: inherit;
+  font-size: .87rem;
+}
+.lesson-film-step[aria-current="step"] { border-color: #247c73; box-shadow: inset 3px 0 #247c73; }
+.lesson-film-step:focus-visible { outline: 2px solid #247c73; outline-offset: 2px; }
+.lesson-film-time { font-variant-numeric: tabular-nums; opacity: .74; font-size: .78rem; }
+.lesson-film-note { overflow-wrap: anywhere; }
+.lesson-film-note p:last-child { margin-bottom: 0; }
+@media (max-width: 480px) {
+  .lesson-film-card { padding: .55rem; }
+  .lesson-film-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

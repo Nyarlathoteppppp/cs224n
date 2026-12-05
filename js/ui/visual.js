@@ -29,11 +29,20 @@
     const spec = (C.content.visuals || {})[ref.id];
     const def = registry[ref.id];
     if (!def) return specCard('viz', ref.id, spec);
-    const body = h('div.visual-body');
+    const body = h('div.visual-contents');
+    const viewport = h('div.visual-body.visual-viewport', body);
+    const zoom = h('button.btn.visual-zoom', { type: 'button', 'aria-pressed': 'false',
+      onclick: () => {
+        const expanded = viewport.classList.toggle('is-expanded');
+        zoom.setAttribute('aria-pressed', String(expanded));
+        zoom.textContent = expanded ? '还原尺寸' : '放大图表';
+        if (expanded) viewport.setAttribute('tabindex', '0');
+        else { viewport.removeAttribute('tabindex'); viewport.scrollLeft = 0; }
+      } }, '放大图表');
     const card = h('div.visual', { dataset: { visual: ref.id } },
-      h('div.visual-head', h('span.visual-kind', '交互实验'), h('span.visual-title', ref.title || def.title || (spec && spec.title) || ref.id)),
+      h('div.visual-head', h('span.visual-kind', '交互实验'), h('span.visual-title', ref.title || def.title || (spec && spec.title) || ref.id), zoom),
       ref.guide ? h('div.visual-body.prose', { html: C.md.render(ref.guide) }) : null,
-      body);
+      viewport);
     try {
       const r = def.mount(body, ref.props || {});
       if (typeof r === 'function') cleanups.push(r);

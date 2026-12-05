@@ -79,7 +79,7 @@
           ].join('\n'),
           formulas: [
             {
-              title: "自注意力（逐词计算形式）",
+              title: "自注意力（逐词计算形式；按教学顺序暂不缩放）",
               latex: "\\begin{aligned} \\htmlClass{fx-qkv}{q_i = Q x_i,\\quad k_i = K x_i,\\quad v_i = V x_i} \\\\ \\htmlClass{fx-e}{e_{ij} = q_i^\\top k_j}, \\qquad \\htmlClass{fx-a}{\\alpha_{ij} = \\frac{\\exp(e_{ij})}{\\sum_{j'} \\exp(e_{ij'})}} \\\\ \\htmlClass{fx-o}{o_i = \\sum_{j} \\alpha_{ij}\\, v_j} \\end{aligned}",
               parts: [
                 {
@@ -92,7 +92,7 @@
                   key: "e",
                   label: "② 两两计算匹配分数",
                   color: "gray",
-                  text: "计算第 $i$ 个词的 query 与第 $j$ 个词的 key 的点积。$i$ 与 $j$ 各自取遍 $1$ 到 $n$，总共得到 $n\\times n$ 个词对分数。"
+                  text: "计算第 $i$ 个词的 query 与第 $j$ 个词的 key 的点积。$i$ 与 $j$ 各自取遍 $1$ 到 $n$，总共得到 $n\\times n$ 个词对分数（此处按教学顺序暂不缩放，缩放因子见第 5.4 章）。"
                 },
                 {
                   key: "a",
@@ -109,7 +109,14 @@
               ]
             }
           ],
-          takeaway: "全句共享 $Q$、$K$、$V$ 三个矩阵，为每个词生成 query、key、value；第 $i$ 个词用自己的 query 与所有词的 key 点积打分、做 softmax，再对所有词的 value 加权求和，即得新表示 $o_i$。"
+          takeaway: "全句共享 $Q$、$K$、$V$ 三个矩阵，为每个词生成 query、key、value；第 $i$ 个词用自己的 query 与所有词的 key 点积打分、做 softmax，再对所有词的 value 加权求和，即得新表示 $o_i$（本章按教学顺序暂不缩放点积分数，缩放因子见第 5.4 章）。",
+          extra: [
+            ":::ext",
+            "某查询对两个值 $2$ 和 $8$ 分配权重 $\\frac{1}{4}$ 与 $\\frac{3}{4}$，请先预测加权输出更靠近哪个值，以及仅交换两值后的变化方向。",
+            "",
+            "输出更靠近 $8$，算得 $\\frac{1}{4}\\times 2+\\frac{3}{4}\\times 8=6.5$；保持权重不变、交换两值则得 $3.5$。可见权重决定聚焦位置，值决定聚合内容，延伸可读[《动手学深度学习》查询、键和值](https://d2l.ai/chapter_attention-mechanisms-and-transformers/queries-keys-values.html)。",
+            ":::"
+          ].join('\n')
         },
         {
           id: "matrix",
@@ -131,14 +138,14 @@
           ].join('\n'),
           formulas: [
             {
-              title: "整句话的自注意力（矩阵形式）",
+              title: "整句话的自注意力（矩阵形式；按教学顺序暂不缩放）",
               latex: "\\text{output} \\;=\\; \\mathrm{softmax}\\big(\\htmlClass{fx-s}{XQ\\,(XK)^\\top}\\big)\\;\\htmlClass{fx-v}{XV} \\;\\in\\; \\mathbb{R}^{n\\times d}",
               parts: [
                 {
                   key: "s",
                   label: "$n\\times n$ 的词对分数表",
                   color: "gray",
-                  text: "第 $i$ 行第 $j$ 列等于第 $i$ 个词的 query 与第 $j$ 个词的 key 的点积 $q_i^\\top k_j$。外层的 softmax 必须按行独立进行，保证每一行权重之和为 $1$。"
+                  text: "第 $i$ 行第 $j$ 列等于第 $i$ 个词的 query 与第 $j$ 个词的 key 的点积 $q_i^\\top k_j$。外层的 softmax 必须按行独立进行，保证每一行权重之和为 $1$（此处按教学顺序暂不缩放，缩放因子见第 5.4 章）。"
                 },
                 {
                   key: "v",
@@ -169,7 +176,7 @@
             },
             { id: "self-attention", type: "video", at: "example" }
           ],
-          takeaway: "把词向量按行排成 $X$，整句自注意力就是 $\\mathrm{softmax}(XQ(XK)^\\top)\\,XV$：一次矩阵乘法算出 $n\\times n$ 分数表，按行 softmax 后再乘 $XV$，所有词同时完成更新。"
+          takeaway: "把词向量按行排成 $X$，未缩放的整句自注意力写作 $\\mathrm{softmax}(XQ(XK)^\\top)\\,XV$（按教学顺序暂不缩放，缩放因子见第 5.4 章）：一次矩阵乘法算出 $n\\times n$ 分数表，按行 softmax 后再乘 $XV$，所有词同时完成更新。"
         }
       ],
       compare: [
@@ -259,7 +266,7 @@
       takeaways: [
         "RNN 存在两个结构瓶颈：**远距离词交互要经过与词距成正比的步数**，且**前后步串行、无法并行**；自注意力让每个词一步直连同句所有词，并同时完成计算。",
         "全句共享 $Q$、$K$、$V$ 矩阵，把每个词映射出 **query、key、value** 三个角色；第 $i$ 个词用 query 与所有词的 key 点积打分、做 softmax，再对所有 value 加权求和。",
-        "矩阵形式写作 $\\mathrm{softmax}(XQ(XK)^\\top)XV$（$X$ 一行一个词）：一次矩阵乘法算出 **$n\\times n$ 的分数表**，按行做 softmax 后再右乘 $XV$，即得全句输出。"
+        "未缩放的矩阵形式写作 $\\mathrm{softmax}(XQ(XK)^\\top)XV$（$X$ 一行一个词；按教学顺序暂不缩放，缩放因子见第 5.4 章）：一次矩阵乘法算出 **$n\\times n$ 的分数表**，按行做 softmax 后再右乘 $XV$，即得全句输出。"
       ],
       source: "原始论文：Vaswani et al. (2017)《Attention Is All You Need》（https://arxiv.org/abs/1706.03762）；Bahdanau et al. (2015)（https://arxiv.org/abs/1409.0473）；现代工程实现参考 Dao et al. (2022)《FlashAttention》（https://arxiv.org/abs/2205.14135）。教学脉络参考斯坦福 CS224N 第 5 讲（从循环到注意力、交叉注意力与自注意力、自注意力定义与矩阵形式）及官方讲义《Self-Attention & Transformers》（2023）。"
     }

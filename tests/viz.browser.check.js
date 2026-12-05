@@ -17,7 +17,8 @@ const { chromium } = require('playwright-core');
       .flatMap((c) => c.topics.flatMap((t) => (t.visuals || [])
         .filter((v) => v.type !== 'video').map((v) => ({ chapter: c.id, ...v })))));
 
-    const required = ['bpe', 'pretrain-objectives', 'scaling-law', 'policy-gradient', 'bradley-terry', 'rlhf-kl', 'lora', 'rag'];
+    const required = ['bpe', 'pretrain-objectives', 'scaling-law', 'policy-gradient', 'bradley-terry', 'rlhf-kl', 'lora', 'rag',
+      'agent-loop', 'bleu', 'entropy-kl', 'decoding', 'grpo', 'spec-decoding', 'rope', 'tokens-by-language'];
     for (const id of required) {
       assert.ok(refs.some((r) => r.id === id), id + ' is missing from published chapters');
       assert.ok(await page.evaluate((id) => CS224N.viz.has(id), id), id + ' has no live implementation');
@@ -26,7 +27,9 @@ const { chromium } = require('playwright-core');
     async function mount(ref) {
       await page.evaluate((ref) => {
         CS224N.viz.unmountAll();
-        document.body.innerHTML = '';
+        // Preserve the app shell: a pending hashchange still resolves its TOC and breadcrumb nodes.
+        document.getElementById('viz-check')?.remove();
+        for (const child of document.body.children) child.style.display = 'none';
         const box = document.createElement('main');
         box.id = 'viz-check';
         box.style = 'width:800px;max-width:none;padding:24px;margin:0 auto';
@@ -114,6 +117,58 @@ const { chromium } = require('playwright-core');
         await inspect(ref, 'button ' + label + ' ' + n);
       }
     }
+
+    // Check quantities through the same controls used by readers, including defined limits.
+    await mount(refs.find(r => r.id === 'agent-loop'));
+    for (let i = 1; i < 6; i++) await page.locator('[data-action=next]').click();
+    assert.equal(await page.locator('.adv-trace li').count(), 6);
+    assert.match(await page.locator('.viz-row output').innerText(), /6 \/ 6/);
+    assert.equal(await page.locator('[data-action=next]').isDisabled(), true);
+    assert.match(await page.locator('.adv-trace li').last().innerText(), /npm test/);
+    await page.locator('[data-action=reset]').click();
+    assert.equal(await page.locator('.adv-trace li').count(), 1);
+
+    await mount(refs.find(r => r.id === 'bleu'));
+    const candidate = page.locator('.adv-input'), score = page.locator('.adv-readings dd').first();
+    await candidate.fill('the cat sat on the mat'); assert.equal(await score.innerText(), '1.000');
+    await candidate.fill(''); assert.equal(await score.innerText(), '0.000');
+    await candidate.fill('the the the the');
+    assert.equal(await page.locator('.adv-table-wrap tbody td').last().innerText(), '2');
+
+    await mount(refs.find(r => r.id === 'entropy-kl'));
+    await page.locator('[role=radio]').nth(1).click();
+    await page.locator('.adv-controls button').first().click();
+    assert.deepEqual(await page.locator('.adv-controls input').evaluateAll(xs => xs.map(x => Number(x.value))), [0, 2.75]);
+    await page.locator('.adv-controls button').last().click();
+    assert.deepEqual(await page.locator('.adv-controls input').evaluateAll(xs => xs.map(x => Number(x.value))), [-2, 0.5]);
+
+    await mount(refs.find(r => r.id === 'decoding'));
+    assert.equal(await page.locator('.adv-readings dd').first().innerText(), 'A → A');
+    await page.locator('[role=radio]').nth(1).click();
+    assert.equal(await page.locator('.adv-readings dd').first().innerText(), 'B → B');
+
+    await mount(refs.find(r => r.id === 'grpo'));
+    await page.locator('.adv-sliders + .viz-row button').first().click();
+    assert.equal(await page.locator('.adv-readings dd').last().innerText(), '0.000');
+    assert.deepEqual(await page.locator('.adv-signed').allTextContents(), Array(4).fill('0.000'));
+
+    await mount(refs.find(r => r.id === 'spec-decoding'));
+    assert.equal(await page.locator('.adv-readings dd').last().innerText(), 'C');
+    await page.locator('input[type=range]').fill('0');
+    assert.equal(await page.locator('.adv-readings dd').last().innerText(), 'A');
+
+    await mount(refs.find(r => r.id === 'rope'));
+    const dot = page.locator('.adv-readings dd').last();
+    const originalDot = await dot.innerText();
+    await page.locator('input[type=range]').nth(1).fill('3');
+    assert.equal(await dot.innerText(), originalDot);
+    await page.locator('input[type=range]').first().fill('0');
+    assert.equal(await dot.innerText(), '0.000');
+
+    await mount(refs.find(r => r.id === 'tokens-by-language'));
+    assert.deepEqual(await page.locator('.adv-bar strong').allTextContents(), ['21', '27', '30', '36']);
+    await page.locator('[role=radiogroup]').first().getByRole('radio').nth(1).click();
+    assert.deepEqual(await page.locator('.adv-bar strong').allTextContents(), ['75', '95', '88', '79']);
 
     // Step forwards and backwards, then reset. RAG must cite the selected question's evidence.
     for (const id of ['bpe', 'rag']) {
@@ -264,6 +319,58 @@ const { chromium } = require('playwright-core');
     assert.deepEqual(timers, { during: 1, after: 0 });
 
     // Use the real chapter layout as well as the isolated experiment mounts.
+    // The component inspector must expose a negative product and preserve zero one-hot overlap.
+    const onehot = refs.find((r) => r.id === 'onehot-dense');
+    await mount(onehot);
+    const dimensions = page.locator('.od-panel input[type=range]');
+    await dimensions.nth(1).focus();
+    await dimensions.nth(1).press('Home');
+    for (let k = 0; k < 3; k++) await dimensions.nth(1).press('ArrowRight');
+    assert.equal(await page.locator('.od-detail').nth(1).innerText(), '−0.107 × 0.247 ≈ −0.026');
+    assert.equal(await page.locator('.od-detail').nth(0).innerText(), '1 × 0 = 0');
+
+    // The translation heatmap reads down each column in the source sentence's order.
+    await mount(refs.find((r) => r.id === 'attention-steps'));
+    await page.getByRole('button', { name: '看对齐热力图' }).click();
+    const heatRows = page.locator('.at-table tr').filter({ has: page.locator('td') });
+    assert.deepEqual(await heatRows.locator('th').allTextContents(), ['il', 'm’', 'a', 'entarté']);
+    const me = await heatRows.evaluateAll((rows) => rows.map((row) => Number(row.cells[3].textContent)));
+    assert.equal(me.indexOf(Math.max(...me)), 1);
+    assert.ok(Math.abs(me.reduce((sum, w) => sum + w, 0) - 1) < 0.02);
+
+    // Keyboard activation selects the original cell/block and leaves focus on its replacement.
+    await mount(refs.find((r) => r.id === 'self-attn'));
+    await page.locator('.sa-pick').nth(9).press('Enter');
+    assert.equal(await page.locator('.sa-pick:focus').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.sa-pick:focus').getAttribute('aria-label'),
+      await page.locator('.sa-pick').nth(9).getAttribute('aria-label'));
+    await mount(refs.find((r) => r.id === 'transformer-block'));
+    await page.locator('.tb-box.is-ff').press('Space');
+    assert.equal(await page.locator('.tb-box.is-ff.is-sel:focus').count(), 1);
+
+    // Exercise the mobile control in a real chapter instead of the fixed 800px test mount.
+    await page.setViewportSize({ width: 375, height: 850 });
+    await page.reload();
+    await page.goto((process.env.CS224N_BASE_URL || 'http://127.0.0.1:8224/') + '#/c/c4-5');
+    const lstm = page.locator('[data-visual=lstm-cell]'), zoom = lstm.locator('.visual-zoom');
+    await zoom.press('Enter');
+    const viewport = lstm.locator('.visual-viewport');
+    assert.equal(await zoom.getAttribute('aria-pressed'), 'true');
+    assert.ok(await viewport.evaluate((v) => v.scrollWidth > v.clientWidth));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await zoom.press('Space');
+    assert.equal(await zoom.getAttribute('aria-pressed'), 'false');
+    assert.ok(await viewport.evaluate((v) => v.scrollWidth <= v.clientWidth + 1));
+    await page.goto((process.env.CS224N_BASE_URL || 'http://127.0.0.1:8224/') + '#/c/c11-3');
+    await page.waitForFunction(() => document.querySelector('.ch-title')?.textContent.startsWith('11.3'));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.goto((process.env.CS224N_BASE_URL || 'http://127.0.0.1:8224/') + '#/formulas');
+    await page.locator('.fs-item').first().waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.ok(await page.locator('.fs-link').evaluateAll((links) =>
+      links.every((link) => link.getBoundingClientRect().right <= innerWidth + 1)));
+    await page.setViewportSize({ width: 1000, height: 900 });
+
     // Reload first: fragment navigation alone would retain the temporary test DOM.
     await page.reload();
     const chapters = await page.evaluate(() => CS224N.content.chapters
@@ -271,6 +378,7 @@ const { chromium } = require('playwright-core');
     const chapterModes = {
       'c6-2': ['pretrain-objectives', 0], 'c6-3': ['pretrain-objectives', 2],
       'c7-2': ['bradley-terry', 0], 'c7-3': ['bradley-terry', 1],
+      'c10-2': ['entropy-kl', 0], 'c11-4': ['entropy-kl', 1],
     };
     let chapterChecks = 0;
     for (const width of [800, 1280]) {

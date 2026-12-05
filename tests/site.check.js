@@ -57,6 +57,8 @@ function checkMath(where, text) {
       .replace(/\$([^\n$]+?)\$/g, (_, t) => { math.push([t, false]); return ''; });
   });
   math.forEach(([t, display]) => {
+    // An unescaped JS \\to or \\top becomes a tab and valid but incorrect KaTeX.
+    if (/[\t\r\f\x08]/.test(t)) bad(where, 'control character inside math (check JS backslash escaping)');
     try { katex.renderToString(t, Object.assign({ displayMode: display }, KATEX)); }
     catch (e) { bad(where, 'KaTeX: ' + e.message.split('\n')[0] + ' in «' + t.slice(0, 60) + '»'); }
   });
@@ -199,9 +201,28 @@ Object.entries(content.videoSpecs).forEach(([id, s]) => {
   ['title', 'question', 'aha'].forEach((k) => { if (!s[k]) bad('videos.' + id, 'missing ' + k); });
   ['question', 'aha'].forEach((k) => checkMath('videos.' + id + '.' + k, s[k]));
 });
-const used = new Set();
-content.chapters.forEach((c) => (c.topics || []).forEach((t) => (t.visuals || []).forEach((v) => used.add(v.id))));
-Object.keys(content.visuals).concat(Object.keys(content.videoSpecs)).forEach((id) => { if (!used.has(id)) warn('visuals', '"' + id + '" is specified but no chapter uses it'); });
+const experimentsUsed = new Set(), videosUsed = new Set();
+content.chapters.forEach((chapter) => chapter.topics.forEach((topic) => {
+  (topic.visuals || []).forEach((ref) => (ref.type === 'video' ? videosUsed : experimentsUsed).add(ref.id));
+}));
+Object.keys(content.visuals).forEach((id) => {
+  if (!experimentsUsed.has(id)) warn('visuals', id + ' has no experiment mount');
+});
+Object.keys(content.videoSpecs).forEach((id) => {
+  const where = 'videos.' + id;
+  if (!videosUsed.has(id)) bad(where, 'missing chapter mount');
+  const film = (content.videos || {})[id];
+  if (!film) { bad(where, 'missing film metadata'); return; }
+  for (const key of ['src', 'poster']) {
+    if (!film[key] || !fs.existsSync(path.join(ROOT, film[key]))) bad(where, 'missing ' + key);
+  }
+  if (!film.steps.length || film.steps[0].start !== 0) bad(where, 'missing opening step');
+  film.steps.forEach((step, index) => {
+    if (!(step.start < film.duration) || (index && step.start <= film.steps[index - 1].start)) bad(where, 'invalid step time ' + index);
+    if (!step.label || !step.caption || !step.detail) bad(where, 'missing step text ' + index);
+    checkMath(where + '.steps.' + index, step.detail);
+  });
+});
 
 /* ---------- report ---------- */
 const real = content.chapters.filter((c) => !c.stub).length;

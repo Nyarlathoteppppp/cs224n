@@ -3,7 +3,7 @@
   'use strict';
   const { h, button, fmt } = C.dom;
 
-  function steps(el, last, render) {
+  function steps(el, last, render, firstLabel = 0) {
     const copy = C.content.experimentCopy.common;
     let at = 0;
     const value = h('output', { 'aria-live': 'polite' });
@@ -16,7 +16,7 @@
       at = Math.max(0, Math.min(n, last));
       back.disabled = reset.disabled = at === 0;
       next.disabled = at === last;
-      value.textContent = copy.step + ' ' + at + ' / ' + last;
+      value.textContent = copy.step + ' ' + (at + firstLabel) + ' / ' + (last + firstLabel);
       render(at);
     }
     show(0);

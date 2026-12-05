@@ -76,7 +76,7 @@
 .ch-footer { margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--border); }
 .mastered { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; padding: 12px 14px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); }
 .mastered input { width: 18px; height: 18px; accent-color: var(--c-green); }
-.source-note { margin-top: 12px; font-size: .86rem; color: var(--muted); }
+.source-note { margin-top: 12px; font-size: .86rem; color: var(--muted); overflow-wrap: anywhere; }
 .ch-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
 .pager { display: flex; flex-direction: column; padding: 12px 16px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); color: var(--text); min-width: 0; }
 .pager:hover { border-color: var(--border-strong); text-decoration: none; }
@@ -198,6 +198,15 @@ pre.code code { background: none; padding: 0; font-size: 1em; }
 .visual-kind.video { color: var(--c-pink); }
 .visual-title { font-weight: 600; color: var(--text); flex: 1; min-width: 0; }
 .visual-body { padding: 14px; min-width: 0; }
+.visual-zoom { display: none; }
+@media (max-width: 700px) {
+  .visual-head .visual-zoom { display: inline-flex; flex-shrink: 0; }
+  .visual-viewport:not(.is-expanded) :is(.wg-layout, .an-layout, .dp-layout) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .visual-viewport.is-expanded { overflow-x: auto; }
+  .visual-viewport.is-expanded > .visual-contents { min-width: 60rem; }
+}
 .visual.spec { border-style: dashed; }
 .visual.spec .visual-head { background: transparent; }
 .spec-status { font-size: .72rem; font-weight: 700; color: var(--c-amber); border: 1px solid var(--c-amber); border-radius: 999px; padding: 0 8px; white-space: nowrap; }
@@ -237,6 +246,10 @@ pre.code code { background: none; padding: 0; font-size: 1em; }
 .fs-item { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 10px 14px; margin-bottom: 10px; min-width: 0; }
 .fs-name { display: flex; gap: 10px; align-items: baseline; font-weight: 650; }
 .fs-link { margin-left: auto; font-size: .85rem; font-weight: 500; white-space: nowrap; }
+@media (max-width: 650px) {
+  .fs-name { flex-wrap: wrap; row-gap: 3px; }
+  .fs-link { margin-left: 0; white-space: normal; overflow-wrap: anywhere; }
+}
 .fs-note { font-size: .92rem; color: var(--text-2); }
 .fs-note > :last-child { margin-bottom: 0; }
 .review-item { margin-bottom: 14px; }

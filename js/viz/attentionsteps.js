@@ -1,4 +1,4 @@
-/* 注意力每一步算了什么 (L05 p25–p37): seq2seq with attention on “il a m’ entarté” → “he hit me with a pie”.
+/* 注意力每一步算了什么 (L05 p25–p37): seq2seq with attention on “il m’a entarté” → “he hit me with a pie”.
  * Each decoder step is shown in four stages: dot-product scores → softmax → weighted sum of encoder states →
  * preset output-word label; after the sixth step the computed weights form the alignment heatmap.
  * Encoder states h_j and decoder states s_t are made-up 3-number vectors (课件外); the scores are their real dot
@@ -9,10 +9,10 @@
   const { h, s, button, fmt, clear } = C.dom;
   const P = C.core.prob;
 
-  const SRC = ['il', 'a', 'm’', 'entarté'];
+  const SRC = ['il', 'm’', 'a', 'entarté'];
   const OUT = ['he', 'hit', 'me', 'with', 'a', 'pie'];
   const IN = ['<START>', 'he', 'hit', 'me', 'with', 'a'];
-  const H = [[0.9, 0.1, -0.3], [0.2, 0.7, 0.4], [-0.4, 0.8, 0.1], [0.1, -0.5, 0.9]];   // encoder states
+  const H = [[0.9, 0.1, -0.3], [-0.4, 0.8, 0.1], [0.2, 0.7, 0.4], [0.1, -0.5, 0.9]];   // encoder states
   // decoder states s_t (made up, 课件外), chosen so that the softmax of the real dot products follows the light/dark
   // pattern of the slide's alignment heatmap
   const S = [[1.4, -0.6, -1.7], [2.2, 0.5, 2.5], [-2.5, -0.6, -0.8], [-1.9, -2.4, -0.2], [-1.7, -2.2, 0.1], [-1.1, -1.7, 1.2]];

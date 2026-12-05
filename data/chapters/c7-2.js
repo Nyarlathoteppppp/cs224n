@@ -319,7 +319,8 @@
               id: "rlhf-kl",
               at: "example",
               guide: "先预测两个极端情形：把惩罚系数 $\\beta$ 调到接近 $0$，和把 $\\beta$ 调得非常大时，RL 策略的概率分布、期望奖励分以及 KL 散度会分别趋向哪里？然后在交互实验中拖动 $\\beta$，观察 5 个候选回答的参考概率条与最优策略概率条，以及 KL 散度、期望奖励与综合目标数值的变化，验证自己的预测。"
-            }
+            },
+            { id: "rlhf-pipeline", at: "example", type: "video" }
           ],
           formulas: [
             {

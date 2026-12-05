@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="css/layout.css">
 <link rel="stylesheet" href="css/components.css">
 <link rel="stylesheet" href="css/viz.css">
+<link rel="stylesheet" href="css/video.css">
 <script>
   // Apply a saved theme before first paint so the page does not flash.
   try { var t = JSON.parse(localStorage.getItem('cs224n:theme')); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -67,6 +68,7 @@
 <script src="js/core/attention.js"></script>
 <script src="js/core/bpe.js"></script>
 <script src="js/core/adaptation.js"></script>
+<script src="js/core/advanced-experiments.js"></script>
 <!-- UI -->
 <script src="js/ui/dom.js"></script>
 <script src="js/ui/markdown.js"></script>
@@ -74,10 +76,13 @@
 <script src="js/ui/formula.js"></script>
 <script src="js/ui/quiz.js"></script>
 <script src="js/ui/visual.js"></script>
+<script src="js/ui/video.js"></script>
 <!-- content -->
 <script src="data/course.js"></script>
 <script src="data/glossary.js"></script>
+<script src="data/advanced-experiment-copy.js"></script>
 <script src="data/visuals.js"></script>
+<script src="data/videos.js"></script>
 <script src="data/experiment-copy.js"></script>
 <script src="data/chapters/c0-1.js"></script>
 <script src="data/chapters/c0-2.js"></script>
@@ -123,6 +128,25 @@
 <script src="data/chapters/c8-2.js"></script>
 <script src="data/chapters/c8-3.js"></script>
 <script src="data/chapters/c9-1.js"></script>
+<script src="data/chapters/c9-2.js"></script>
+<script src="data/chapters/c9-3.js"></script>
+<script src="data/chapters/c10-1.js"></script>
+<script src="data/chapters/c10-2.js"></script>
+<script src="data/chapters/c10-3.js"></script>
+<script src="data/chapters/c10-4.js"></script>
+<script src="data/chapters/c11-1.js"></script>
+<script src="data/chapters/c11-2.js"></script>
+<script src="data/chapters/c11-3.js"></script>
+<script src="data/chapters/c11-4.js"></script>
+<script src="data/chapters/c11-5.js"></script>
+<script src="data/chapters/c12-1.js"></script>
+<script src="data/chapters/c12-2.js"></script>
+<script src="data/chapters/c13-1.js"></script>
+<script src="data/chapters/c13-2.js"></script>
+<script src="data/chapters/c13-3.js"></script>
+<script src="data/chapters/c13-4.js"></script>
+<script src="data/chapters/c13-5.js"></script>
+<script src="data/chapters/appendix-a.js"></script>
 <!-- interactive experiments (js/viz/*.js) are added here as they are built -->
 <script src="js/viz/dotproduct.js"></script>
 <script src="js/viz/matvec.js"></script>
@@ -157,6 +181,7 @@
 <script src="js/viz/layernorm.js"></script>
 <script src="js/viz/transformerblock.js"></script>
 <script src="js/viz/lesson-helpers.js"></script>
+<script src="js/viz/advanced-experiments.js"></script>
 <script src="js/viz/pretraining.js"></script>
 <script src="js/viz/preference.js"></script>
 <script src="js/viz/adaptation.js"></script>

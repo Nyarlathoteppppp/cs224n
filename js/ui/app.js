@@ -38,6 +38,10 @@
   }
 
   /* ---------- table of contents ---------- */
+  function partLabel(part) {
+    return part.id === 'appendix' ? '附录' : '第 ' + part.num + ' 部分';
+  }
+
   function chapterTag(c) {
     if (c.kind === 'extension') return h('span.toc-tag', '延伸');
     if (c.kind === 'appendix') return h('span.toc-tag', '附录');
@@ -74,8 +78,9 @@
 
   /* ---------- progress ---------- */
   function updateProgress() {
-    const real = chapters().filter((c) => !c.stub);
-    const total = chapters().length, done = mastered().size;
+    const real = chapters().filter((c) => !c.stub && c.kind !== 'appendix');
+    const masteredIds = mastered();
+    const total = real.length, done = real.filter((c) => masteredIds.has(c.id)).length;
     let questions = 0, right = 0;
     real.forEach((c) => { questions += quizOf(c).length; right += Object.values(C.quiz.results(c.id)).filter((x) => x.correct).length; });
     document.getElementById('progress-bar').style.width = (total ? 100 * done / total : 0).toFixed(1) + '%';
@@ -183,7 +188,7 @@
     store.set('last', c.id);
     document.title = c.num + ' ' + c.title + ' · CS224N 中文教程';
     const crumb = clear(document.getElementById('crumb'));
-    crumb.put(h('span.crumb-part', '第 ' + part.num + ' 部分'), ' ', h('b', c.num + ' ' + c.title), h('span#crumb-sec.crumb-sec'));
+    crumb.put(h('span.crumb-part', partLabel(part)), ' ', h('b', c.num + ' ' + c.title), h('span#crumb-sec.crumb-sec'));
 
     const topics = c.topics || [];
     const endParts = [
@@ -217,7 +222,7 @@
     const main = clear(document.getElementById('main-inner'));
     main.put(
       h('header.ch-header',
-        h('div.ch-kicker', h('span.badge' + (c.kind === 'extension' ? '.ext' : ''), '第 ' + part.num + ' 部分 · ' + part.title),
+        h('div.ch-kicker', h('span.badge' + (c.kind === 'extension' ? '.ext' : ''), partLabel(part) + ' · ' + part.title),
           c.lectures ? h('span', '对应 CS224N ' + c.lectures) : null),
         h('h1.ch-title', h('span', { html: plainInline(c.num + ' ' + c.title) }), c.en ? h('span.ch-en', c.en) : null),
         (c.kind === 'extension' || c.extNote) ? h('div.ext-banner', { html: inline(c.extNote || '延伸阅读：本节参考往年课程内容补充，未纳入 CS224N Winter 2026 当期主讲义，供按需拓展。') }) : null,
@@ -291,7 +296,7 @@
       h('section.home-section.home-parts', C.content.parts.map((part) => {
         const list = chapters().filter((c) => c.part === part.id);
         return h('div.part-card' + (list.length ? '' : '.later'),
-          h('div.part-card-head', h('span.badge', '第 ' + part.num + ' 部分'), h('h3', part.title)),
+          h('div.part-card-head', h('span.badge', partLabel(part)), h('h3', part.title)),
           h('p', { html: inline(part.intro) }),
           list.length ? h('ol', list.map((c) => h('li', h('a', { href: '#/c/' + c.id }, (done.has(c.id) ? '✓ ' : '') + c.title)))) : h('p.muted', '编写中'));
       })),
@@ -329,7 +334,7 @@
         items.push(h('div.fs-item', h('div.fs-name', h('span', { html: inline(f.title || t.title) }), h('a.fs-link', { href: '#/c/' + c.id }, c.num + ' ' + c.title)),
           h('div', { html: C.dom.texHTML(f.latex.replace(/\\htmlClass\{[^}]*\}/g, ''), true) })));
       })));
-      if (items.length) { any = true; main.put(h('section.fs-group', h('h2', '第 ' + part.num + ' 部分 · ' + part.title), items)); }
+      if (items.length) { any = true; main.put(h('section.fs-group', h('h2', partLabel(part) + ' · ' + part.title), items)); }
     });
     if (!any) main.put(h('p.muted', '当前暂无可展示的公式，随已发布章节的加载自动汇总于此。'));
   }
@@ -357,7 +362,7 @@
     }
     const withQuiz = C.content.parts.filter((p) => chapters().some((c) => c.part === p.id && quizOf(c).length));
     main.put(h('h1', '综合测验'), h('p.lead', '按章节范围与作答状态随机抽题，方便查漏或重做错题。'),
-      h('div.row', h('span.muted', '范围'), C.dom.segmented([{ value: 'all', label: '全部' }].concat(withQuiz.map((p) => ({ value: p.id, label: '第 ' + p.num + ' 部分' }))), part, (v) => { part = v; draw(); }, '范围')),
+      h('div.row', h('span.muted', '范围'), C.dom.segmented([{ value: 'all', label: '全部' }].concat(withQuiz.map((p) => ({ value: p.id, label: partLabel(p) }))), part, (v) => { part = v; draw(); }, '范围')),
       h('div.row', h('span.muted', '筛选'), C.dom.segmented([{ value: 'all', label: '全部题' }, { value: 'todo', label: '没做过' }, { value: 'wrong', label: '上次答错' }], scope, (v) => { scope = v; draw(); }, '筛选'),
         h('button.btn', { type: 'button', onclick: draw }, '换一组')), holder);
     draw();

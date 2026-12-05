@@ -3,7 +3,7 @@
 (function (root) {
   'use strict';
   const C = root.CS224N;
-  const { h } = C.dom;
+  const { h, slider } = C.dom;
   const L = C.core.linalg;
 
   const onehot = (i, n) => Array.from({ length: n }, (_, k) => (k === i ? 1 : 0));
@@ -22,14 +22,28 @@
       h('div.od-cells', v.map((x) => h('span.od-cell' + (cls ? '.' + cls : '') + (cls && x < 0 ? '.neg' : '') + (x !== 0 && p.digits === 0 ? '.one' : ''), f(x, p.digits)))));
     const bars = h('div.od-cells', prod.map((x) => h('span.od-barcell',
       h('span.od-bar' + (x < 0 ? '.neg' : ''), { style: { height: (Math.abs(x) / max * 100).toFixed(1) + '%' }, title: f(x, 3) }))));
-    return h('div.od-panel',
+    const initial = p.digits ? 1 : a.indexOf(1) + 1;
+    const detail = h('output.od-detail', { 'aria-live': 'polite' });
+    function inspect(dimension) {
+      const i = dimension - 1;
+      wrapper.querySelectorAll('.od-cells').forEach((cells) => {
+        Array.from(cells.children).forEach((cell, j) => cell.classList.toggle('is-inspected', j === i));
+      });
+      detail.textContent = f(a[i], p.digits) + ' × ' + f(b[i], p.digits) +
+        (p.digits ? ' ≈ ' : ' = ') + f(prod[i], p.digits);
+    }
+    const selector = slider('选择维度', { min: 1, max: a.length, step: 1, value: initial, onInput: inspect });
+    const wrapper = h('div.od-panel',
       h('div.od-title', p.title),
+      h('div.viz-row', selector, detail),
       row(p.a[0], a), row(p.b[0], b),
       h('div.od-row', h('span.od-name', '按维相乘'), bars),
       p.digits ? row('乘积', prod.map((x) => Math.round(x * 1000) / 1000), 'prod') : null,
       p.digits ? h('div.od-legend', h('span.od-key'), '正乘积　', h('span.od-key.neg'), '负乘积（条高对应乘积大小）') : null,
       h('div.od-sum', '求和得：点积 = ', h('b', f(dot, 3)), '，余弦相似度 = ', h('b', f(cos, 3)),
         dot === 0 ? '：各维至少有一边为 0，相乘后全为 0。' : '：多数维度相乘为正，两词向量方向相近。'));
+    inspect(initial);
+    return wrapper;
   }
 
   C.viz.register('onehot-dense', { title: '独热与稠密向量对比', mount(el) { el.append(...PAIRS.map(panel)); } });

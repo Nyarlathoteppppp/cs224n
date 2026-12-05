@@ -165,7 +165,7 @@
             "| 隐藏层权重 | $2400 \\times 200 = 480{,}000$ 个数 | $1800 \\times 200 = 360{,}000$ 个数 |",
             "| 输出 | SHIFT 及带关系标签的左/右弧动作（若有 $K$ 种关系，共 $2K + 1$ 个动作） | $3$ 种无标签动作（SHIFT、LEFT-ARC、RIGHT-ARC）的概率 |",
             "",
-            "对比传统分析器上百万维、几乎全是 $0$ 的稀疏向量，无论是带标签原版的 $2400$ 维还是教学无标签版的 $1800$ 维，输入都被压到了紧凑的稠密实数空间。原论文的带标签版本采用三类独立权重与立方激活函数 $f(z) = z^3$，在标准英文树库上达到了约 $92.5\\%$ 的 UAS（下一节定义）；上面公式展示的教学无标签版本省去 $12$ 个弧标签与输出侧的关系标签（仅用 $36$ 个词与词性特征、共用嵌入矩阵 $E$、输出 $3$ 种动作），并改用 ReLU 激活，隐藏层通常也取 $200$ 维。",
+            "对比传统分析器上百万维、几乎全是 $0$ 的稀疏向量，无论是带标签原版的 $2400$ 维还是教学无标签版的 $1800$ 维，输入都被压到了紧凑的稠密实数空间。原论文的带标签完整版采用三类独立权重、预训练词向量初始化与立方激活函数 $f(z) = z^3$，在英文 Penn Treebank（PTB）测试集上（按原论文约定采用自动预测词性且评测不计标点），因依存转换格式不同，CoNLL 格式（Table 4）达到 $92.0\\%$ UAS（下一节定义），Stanford Basic 格式（Table 5）达到 $91.8\\%$ UAS（注：文中 $92.2\\%$ 为 CoNLL 开发集成绩，不可当作测试集成绩）；上面公式展示的教学无标签版本省去 $12$ 个弧标签与输出侧的关系标签（仅用 $36$ 个词与词性特征、共用嵌入矩阵 $E$、输出 $3$ 种动作），并改用 ReLU 激活，隐藏层通常也取 $200$ 维。",
             "",
             "为了把简化版的前向计算和损失检验彻底手算一遍，这里用一组小数字走完整个流程（设 $m = 2$ 个特征、嵌入维数 $d = 2$、隐藏层 $2$ 维，偏置 $b_1, b_2$ 均为 $0$）：",
             "",
@@ -212,7 +212,7 @@
                   key: "all",
                   label: "全部词数",
                   color: "gray",
-                  text: "句子中的每一个真实词（通常包括标点符号）都恰好有一个中心语，都要计入分母；虚节点 ROOT 不是句子里的词，不计入总数。"
+                  text: "句子中的每一个真实词都恰好有一个中心语，虚节点 ROOT 不是句子里的词，不计入分母；是否将标点符号计入分母取决于具体评测约定（如 Chen 与 Manning 2014 的 PTB 评测不计标点，下例手算为便于演示将句号计入）。"
                 }
               ]
             }
@@ -324,7 +324,7 @@
         "48 个向量首尾拼接后送入隐藏层和 softmax，输出各动作的概率；交叉熵损失的梯度经反向传播直达嵌入矩阵，使嵌入向量随训练一起更新。",
         "解析新句子时依然按概率贪心地逐步执行合法动作；评测使用 **UAS**（中心语对的词占比）和 **LAS**（中心语和弧标签同时对的词占比），且恒有 $\\text{LAS} \\le \\text{UAS}$。"
       ],
-      source: "核心架构、48 个特征选法、立方激活函数以及 $d=50$、隐藏层 $200$ 维、约 $92.5\\%$ UAS 的基准结果源自 Danqi Chen & Christopher D. Manning（2014），《A Fast and Accurate Dependency Parser using Neural Networks》（EMNLP 2014，https://aclanthology.org/D14-1082/），并参考 Stanford CS224N 2019 年讲义《Dependency Parsing》第 1.4 节与 2021 年第 4 讲（指示特征、UAS 与 LAS）。后续发展参考 Kiperwasser & Goldberg（2016，TACL，https://aclanthology.org/Q16-1023/）、Dozat & Manning（2017，ICLR，https://openreview.net/forum?id=Hk95PK9le）与 Devlin 等（2019，NAACL，https://aclanthology.org/N19-1423/）。文中前向手算的小数字算例与 UAS/LAS 预测对照表为本章编写的演算例。"
+      source: "核心架构、48 个特征选法、立方激活函数、$d=50$ 与隐藏层 $200$ 维设置，以及英文 PTB 测试集（不计标点、自动预测词性与预训练词向量初始化）下 CoNLL 格式 $92.0\\%$ UAS（Table 4，开发集为 $92.2\\%$）与 Stanford Basic 格式 $91.8\\%$ UAS（Table 5）的基准结果，均源自 Danqi Chen & Christopher D. Manning（2014），《A Fast and Accurate Dependency Parser using Neural Networks》（EMNLP 2014，https://aclanthology.org/D14-1082/），并参考 Stanford CS224N 2019 年讲义《Dependency Parsing》第 1.4 节与 2021 年第 4 讲（指示特征、UAS 与 LAS）。后续发展参考 Kiperwasser & Goldberg（2016，TACL，https://aclanthology.org/Q16-1023/）、Dozat & Manning（2017，ICLR，https://openreview.net/forum?id=Hk95PK9le）与 Devlin 等（2019，NAACL，https://aclanthology.org/N19-1423/）。文中前向手算的小数字算例与 UAS/LAS 预测对照表为本章编写的演算例。"
     }
   ]);
 })(window);
